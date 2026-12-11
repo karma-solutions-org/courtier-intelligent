@@ -1,4 +1,63 @@
-// Tests unitaires à écrire. `it.todo` garde le fichier valide pour Vitest (un fichier sans aucun test le fait échouer).
+import { TestBed } from '@angular/core/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { page } from 'vitest/browser';
+import { DecisionDialogData, DecisionDialogPresentationComponent } from './decision-dialog-presentation.component';
+
 describe('DecisionDialogPresentationComponent', () => {
-  it.todo('à écrire');
+  let close: ReturnType<typeof vi.fn>;
+
+  function open(justification: string | null = null) {
+    close = vi.fn();
+    const data: DecisionDialogData = { insurerName: 'Allianz', justification };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: MAT_DIALOG_DATA, useValue: data },
+        { provide: MatDialogRef, useValue: { close } },
+      ],
+    });
+    const fixture = TestBed.createComponent(DecisionDialogPresentationComponent);
+    const root = page.elementLocator(fixture.nativeElement);
+    return {
+      root,
+      field: root.getByRole('textbox', { name: 'Justification du choix' }),
+      confirm: root.getByRole('button', { name: 'Retenir cette offre' }),
+    };
+  }
+
+  it("rappelle l'offre retenue", async () => {
+    const { root } = open();
+    await expect.element(root.getByRole('heading', { name: "Retenir l'offre · Allianz" })).toBeVisible();
+  });
+
+  it('justification obligatoire : 10 caractères minimum, espaces non comptés', async () => {
+    const { field, confirm } = open();
+    await expect.element(confirm).toBeDisabled();
+
+    await field.fill('   court   ');
+    await expect.element(confirm).toBeDisabled();
+
+    await field.fill('Meilleur rapport garanties / prix');
+    await expect.element(confirm).toBeEnabled();
+  });
+
+  it('renvoie la justification sans les espaces autour', async () => {
+    const { field, confirm } = open();
+    await field.fill('  Franchise vol la plus basse  ');
+    await confirm.click();
+
+    expect(close).toHaveBeenCalledWith('Franchise vol la plus basse');
+  });
+
+  it('changement de choix : repart de la justification précédente', async () => {
+    const { field, confirm } = open('Prime la plus basse du marché');
+    await expect.element(field).toHaveValue('Prime la plus basse du marché');
+    await expect.element(confirm).toBeEnabled();
+  });
+
+  it('limite la saisie à 2000 caractères', async () => {
+    const { field } = open();
+    await expect.element(field).toHaveAttribute('maxlength', '2000');
+  });
 });

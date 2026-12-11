@@ -26,7 +26,8 @@
       <p class="auth-error" role="alert">{{ error() }}</p>
     }
 
-    <form (ngSubmit)="submit()" novalidate>
+    <!-- Pas de [formGroup] (un seul champ) : sans directive de formulaire, (ngSubmit) n'est jamais émis et le navigateur rechargerait la page. -->
+    <form (submit)="$event.preventDefault(); submit()" novalidate>
       <mat-form-field appearance="outline">
         <mat-label>{{ structure.cabinetNameLabel }}</mat-label>
         <input matInput [formControl]="cabinetName" autocomplete="organization" />

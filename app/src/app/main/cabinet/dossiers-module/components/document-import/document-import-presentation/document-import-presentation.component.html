@@ -28,7 +28,7 @@
           <li>
             <span class="name">{{ picked.file.name }}</span>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
-              <mat-select [ngModel]="picked.type" (ngModelChange)="fileTypeChanged.emit({ id: picked.id, type: $event })" [disabled]="!!busy()">
+              <mat-select [ngModel]="picked.type" (ngModelChange)="fileTypeChanged.emit({ id: picked.id, type: $event })" [disabled]="!!busy()" [aria-label]="text.type + ' : ' + picked.file.name">
                 @for (t of pickTypes; track t) {
                   <mat-option [value]="t">{{ text.types[t] }}</mat-option>
                 }

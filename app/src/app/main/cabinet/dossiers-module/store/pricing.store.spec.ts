@@ -7,7 +7,7 @@ import { ExtensionService } from '../../../commons/extension-module/services/ext
 import { CabinetStatusStore } from '../../../commons/main-module/store/cabinet-status.store';
 import { PricingService } from '../services/pricing.service';
 import { DossierStore } from './dossier.store';
-import { pricingSummary, PricingStore } from './pricing.store';
+import { PRICING_CANCELLED_TEXT, pricingSummary, PricingStore } from './pricing.store';
 
 const insurer = (id: string, productsSupported = ['auto']): Insurer => ({
   id,
@@ -28,6 +28,10 @@ describe('PricingStore', () => {
     watchOffers: ReturnType<typeof vi.fn>;
     launch: ReturnType<typeof vi.fn>;
     complete: ReturnType<typeof vi.fn>;
+    cancel: ReturnType<typeof vi.fn>;
+    saveManualOffer: ReturnType<typeof vi.fn>;
+    validateOffer: ReturnType<typeof vi.fn>;
+    uploadQuoteDocument: ReturnType<typeof vi.fn>;
   };
   let extension: { openExtranets: ReturnType<typeof vi.fn> };
   let store: InstanceType<typeof PricingStore>;
@@ -57,6 +61,10 @@ describe('PricingStore', () => {
         }),
       ),
       complete: vi.fn(() => of({ success: true })),
+      cancel: vi.fn(() => of({ status: 'cancelled' })),
+      saveManualOffer: vi.fn(() => of({})),
+      validateOffer: vi.fn(() => of(undefined)),
+      uploadQuoteDocument: vi.fn(() => of('ok')),
     };
     extension = { openExtranets: vi.fn() };
     TestBed.configureTestingModule({
@@ -64,7 +72,7 @@ describe('PricingStore', () => {
         PricingStore,
         { provide: PricingService, useValue: service },
         { provide: ExtensionService, useValue: extension },
-        { provide: AuthStore, useValue: { cabinetId: signal('c1') } },
+        { provide: AuthStore, useValue: { cabinetId: signal('c1'), user: signal({ uid: 'u1' }) } },
         { provide: CabinetStatusStore, useValue: { cabinet } },
         {
           provide: DossierStore,
@@ -253,5 +261,65 @@ describe('PricingStore', () => {
 
     expect(store.error()).toBe('Accès refusé.');
     expect(store.loaded()).toBe(true);
+  });
+
+  describe('actions sur une carte', () => {
+    it('annule une tarification en cours', () => {
+      store.cancel('a');
+      expect(service.cancel).toHaveBeenCalledWith('d1', 'a');
+      expect(store.successMessage()).toBe(PRICING_CANCELLED_TEXT);
+      expect(store.busy()).toEqual([]);
+    });
+
+    it("envoie les champs manquants à l'extension", () => {
+      store.complete('a', { 'driver.profession': 'Infirmière' });
+      expect(service.complete).toHaveBeenCalledWith('d1', 'a', { 'driver.profession': 'Infirmière' });
+      expect(store.successMessage()).toContain("l'extension reprend le remplissage");
+    });
+
+    it('valide un tarif lu par l’extension, au nom du courtier connecté', () => {
+      store.validateOffer('a');
+      expect(service.validateOffer).toHaveBeenCalledWith('c1', 'd1', 'a', 'u1');
+      expect(store.successMessage()).toBe('Tarif validé.');
+    });
+
+    describe('offre saisie à la main', () => {
+      const offer = { quoteNumber: 'D-1', premiumAnnual: 500, premiumMonthly: null, deductibles: {}, guarantees: [], exclusions: [] };
+
+      it('sans devis joint : enregistre seulement l’offre', () => {
+        store.saveManualOffer('a', { offer, file: null });
+        expect(service.uploadQuoteDocument).not.toHaveBeenCalled();
+        expect(service.saveManualOffer).toHaveBeenCalledWith('d1', 'a', offer, null);
+        expect(store.successMessage()).toBe('Offre enregistrée.');
+      });
+
+      it("devis joint : rangé dans les devis du dossier, nommé d'après l'assureur, avant l'enregistrement", () => {
+        const file = new File(['%PDF'], 'Devis Allianz.PDF', { type: 'application/pdf' });
+        store.saveManualOffer('a', { offer, file });
+
+        const [path, sent] = service.uploadQuoteDocument.mock.calls[0];
+        expect(path).toMatch(/^cabinets\/c1\/dossiers\/d1\/devis\/a-\d+\.pdf$/);
+        expect(sent).toBe(file);
+        expect(service.saveManualOffer).toHaveBeenCalledWith('d1', 'a', offer, { storagePath: path, fileName: 'Devis Allianz.PDF' });
+      });
+
+      it("envoi du devis refusé : l'offre n'est pas enregistrée, le message est affiché", () => {
+        service.uploadQuoteDocument.mockReturnValue(throwError(() => ({ code: 'storage/unauthorized', message: 'x' })));
+        store.saveManualOffer('a', { offer, file: new File(['x'], 'd.pdf', { type: 'application/pdf' }) });
+
+        expect(service.saveManualOffer).not.toHaveBeenCalled();
+        expect(store.error()).toContain("L'envoi du fichier a été refusé");
+        expect(store.busy()).toEqual([]);
+      });
+    });
+
+    it('des assureurs différents avancent en parallèle', () => {
+      const pending = new Subject<{ status: 'cancelled' }>();
+      service.cancel.mockReturnValue(pending);
+      store.cancel('a');
+      store.cancel('b');
+      expect(service.cancel).toHaveBeenCalledTimes(2);
+      expect(store.busy()).toEqual(['a', 'b']);
+    });
   });
 });

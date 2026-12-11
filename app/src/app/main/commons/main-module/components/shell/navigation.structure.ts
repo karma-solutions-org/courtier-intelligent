@@ -21,7 +21,7 @@ const NAVIGATION: NavSection[] = [
     title: null,
     items: [
       { label: 'Tableau de bord', icon: 'space_dashboard', url: CabinetRouteContainerModel.DASHBOARD_ROUTE.url, roles: ALL },
-      { label: 'Clients', icon: 'group', url: CabinetRouteContainerModel.CLIENTS_ROUTE.url, roles: ALL },
+      { label: 'Devis', icon: 'request_quote', url: CabinetRouteContainerModel.CLIENTS_ROUTE.url, roles: ALL },
       { label: 'Mes dossiers à traiter', icon: 'assignment', url: CabinetRouteContainerModel.DOSSIERS_TO_PROCESS_ROUTE.url, roles: ALL },
     ],
   },

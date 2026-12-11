@@ -44,7 +44,8 @@ export class TrashPresentationComponent {
   readonly loadMore = output<TrashKind>();
 
   /** Bouton « Annuler » de la confirmation en ligne : reçoit le focus à l'ouverture (Entrée ne supprime pas par mégarde). */
-  private readonly _cancelDelete = viewChild<ElementRef<HTMLButtonElement>>('cancelDelete');
+  // `read: ElementRef` : sur un mat-button, la référence `#cancelDelete` désigne sinon le composant MatButton (sans nativeElement).
+  private readonly _cancelDelete = viewChild('cancelDelete', { read: ElementRef<HTMLButtonElement> });
 
   constructor() {
     effect(() => this._cancelDelete()?.nativeElement.focus());

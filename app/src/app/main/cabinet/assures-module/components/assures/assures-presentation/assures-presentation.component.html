@@ -33,8 +33,9 @@
     (change)="filtersChanged.emit({ type: $any($event.target).value })"
   >
     <option value="all">{{ structure.filters.allTypes }}</option>
+    <!-- [selected] : les options du @for n'existent pas encore quand [value] est posé sur le select au premier rendu. -->
     @for (type of types; track type.value) {
-      <option [value]="type.value">{{ type.label }}</option>
+      <option [value]="type.value" [selected]="filters().type === type.value">{{ type.label }}</option>
     }
   </select>
 

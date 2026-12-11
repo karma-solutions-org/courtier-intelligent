@@ -1,15 +1,15 @@
 export const ASSURES_STRUCTURE = {
   list: {
-    title: 'Clients',
+    title: 'Devis',
     eyebrow: 'Portefeuille',
     searchPlaceholder: 'Rechercher par nom, email, téléphone, ville…',
-    create: 'Nouveau client',
-    search: 'Rechercher un client',
+    create: 'Nouveau devis',
+    search: 'Rechercher un devis',
     searchHint: 'Nom, société, email, téléphone ou ville',
     columns: { name: 'Client', type: 'Type', identifier: 'SIRET', email: 'Email', phone: 'Téléphone', city: 'Ville' },
-    empty: "Aucun client pour le moment. Créez le premier pour démarrer un dossier.",
-    noResult: 'Aucun client ne correspond à votre recherche.',
-    loading: 'Chargement des clients…',
+    empty: 'Aucun devis pour le moment. Créez le premier pour démarrer un dossier.',
+    noResult: 'Aucun devis ne correspond à votre recherche.',
+    loading: 'Chargement des devis…',
     loadingMore: 'Chargement de la suite…',
     filters: {
       label: 'Filtres',

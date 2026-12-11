@@ -1,4 +1,19 @@
-// Tests unitaires à écrire. `it.todo` garde le fichier valide pour Vitest (un fichier sans aucun test le fait échouer).
+import { TestBed } from '@angular/core/testing';
+import { page } from 'vitest/browser';
+import { LANDING_PAGE_STRUCTURE } from '../landing-page.structure';
+import { LandingStatsPresentationComponent } from './landing-stats-presentation.component';
+
 describe('LandingStatsPresentationComponent', () => {
-  it.todo('à écrire');
+  it('chaque chiffre clé avec son libellé, dans l’ordre', async () => {
+    const fixture = TestBed.createComponent(LandingStatsPresentationComponent);
+    fixture.componentRef.setInput('stats', LANDING_PAGE_STRUCTURE.stats);
+    await fixture.whenStable();
+
+    const stats = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.stat')].map(stat => [
+      stat.querySelector('.stat-value')?.textContent,
+      stat.querySelector('.stat-label')?.textContent,
+    ]);
+    expect(stats).toEqual(LANDING_PAGE_STRUCTURE.stats.map(stat => [stat.value, stat.label]));
+    await expect.element(page.elementLocator(fixture.nativeElement).getByText('100 %')).toBeVisible();
+  });
 });

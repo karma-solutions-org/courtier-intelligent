@@ -28,7 +28,7 @@
             <span class="hint error">{{ text.uploadFailed }}</span>
           }
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <mat-select [ngModel]="picked.type" (ngModelChange)="typeChanged.emit({ id: picked.id, type: $event })" [disabled]="busy() || picked.status !== 'ready'" [attr.aria-label]="text.type">
+            <mat-select [ngModel]="picked.type" (ngModelChange)="typeChanged.emit({ id: picked.id, type: $event })" [disabled]="busy() || picked.status !== 'ready'" [aria-label]="text.type">
               @for (t of types; track t) {
                 <mat-option [value]="t">{{ text.types[t] }}</mat-option>
               }

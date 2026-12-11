@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Dossier, Product } from '@shared';
+import { Cabinet, Dossier, DossierDocument, DossierEvent, Insurer, Member, OcrField, Product } from '@shared';
 import { CabinetStatusStore } from '../../../commons/main-module/store/cabinet-status.store';
 import { BehaviorSubject, of, throwError } from 'rxjs';
 import { AuthStore } from '../../../commons/authentication-module/store/auth.store';
@@ -83,7 +83,18 @@ describe('DossierStore', () => {
     assign: ReturnType<typeof vi.fn>;
     saveNeed: ReturnType<typeof vi.fn>;
     validateNeed: ReturnType<typeof vi.fn>;
+    classerSansSuite: ReturnType<typeof vi.fn>;
+    remove: ReturnType<typeof vi.fn>;
+    watchEvents: ReturnType<typeof vi.fn>;
   };
+  let documents: {
+    takeClientPieces: ReturnType<typeof vi.fn>;
+    watchDocuments: ReturnType<typeof vi.fn>;
+    analyze: ReturnType<typeof vi.fn>;
+  };
+  let insurers$: BehaviorSubject<Insurer[]>;
+  let members$: BehaviorSubject<Member[]>;
+  let cabinet: ReturnType<typeof signal<Cabinet | null>>;
   let store: InstanceType<typeof DossierStore>;
 
   /** Laisse passer le délai de sauvegarde automatique. */
@@ -101,26 +112,35 @@ describe('DossierStore', () => {
       assign: vi.fn(() => of({ success: true })),
       saveNeed: vi.fn(() => of({ status: 'complet', changed: ['budgetMax'] })),
       validateNeed: vi.fn(() => of({ status: 'besoin_valide' })),
+      classerSansSuite: vi.fn(() => of({ status: 'sans_suite', cancelledJobs: 0 })),
+      remove: vi.fn(() => of(undefined)),
+      watchEvents: vi.fn(() => of({ events: [], hasMore: false })),
     };
+    documents = {
+      takeClientPieces: vi.fn(() => of({ documents: [] })),
+      watchDocuments: vi.fn(() => of([])),
+      analyze: vi.fn(() => of({ status: 'analyzed', ocrFields: [], remaining: 10 })),
+    };
+    insurers$ = new BehaviorSubject<Insurer[]>([]);
+    members$ = new BehaviorSubject<Member[]>([]);
+    cabinet = signal<Cabinet | null>(null);
     TestBed.configureTestingModule({
       providers: [
         DossierStore,
-        { provide: CabinetStatusStore, useValue: { cabinet: signal(null) } },
+        { provide: CabinetStatusStore, useValue: { cabinet } },
         {
           provide: DossiersService,
           useValue: {
             ...service,
             watchDossier: () => dossier$,
-            watchEvents: () => of({ events: [], hasMore: false }),
             watchProducts: () => of([PRODUCT]),
-            watchInsurers: () => of([]),
-            watchMembers: () => of([]),
+            watchInsurers: () => insurers$,
+            watchMembers: () => members$,
             watchAssure: () => of(null),
           },
         },
         { provide: AuthStore, useValue: { cabinetId: signal('c1'), user: signal({ uid: 'u1' }) } },
-        // Reprise des pièces du client (withClientPieces) : non testée ici, le store a seulement besoin du service.
-        { provide: DocumentsService, useValue: {} },
+        { provide: DocumentsService, useValue: documents },
       ],
     });
     store = TestBed.inject(DossierStore);
@@ -536,6 +556,251 @@ describe('DossierStore', () => {
       TestBed.tick();
 
       expect(store.frozenSchema()).toBe(snapshot);
+    });
+  });
+
+  describe('Assureurs, membres et réponses à vérifier', () => {
+    const insurer = (id: string, productsSupported: string[]) => ({ id, name: `Assureur ${id}`, productsSupported }) as Insurer;
+
+    beforeEach(() => insurers$.next([insurer('alpha', ['auto']), insurer('beta', ['auto']), insurer('gamma', ['mrh'])]));
+
+    it('propose les assureurs qui tarifent le produit, restreints à ceux activés par le cabinet', () => {
+      expect(store.availableInsurers().map((i) => i.id)).toEqual(['alpha', 'beta']);
+
+      cabinet.set({ enabledInsurers: ['beta'] } as Cabinet);
+      expect(store.availableInsurers().map((i) => i.id)).toEqual(['beta']);
+    });
+
+    it('assureurs du dossier : ceux choisis, à défaut tous ceux proposés ; les autres restent ajoutables', () => {
+      expect(store.chosenInsurerIds()).toEqual(['alpha', 'beta']);
+      expect(store.addableInsurers()).toEqual([]);
+
+      dossier$.next(dossier({ insurerIds: ['alpha'] }));
+      expect(store.chosenInsurerIds()).toEqual(['alpha']);
+      expect(store.addableInsurers().map((i) => i.id)).toEqual(['beta']);
+      expect(store.insurerNames().get('alpha')).toBe('Assureur alpha');
+    });
+
+    it('nomme les membres (nom, sinon email, sinon identifiant) et ne garde que les actifs pour l’assignation', () => {
+      members$.next([
+        { id: 'u1', displayName: 'Jean', email: 'j@test.fr', status: 'active' },
+        { id: 'u2', displayName: '', email: 'm@test.fr', status: 'disabled' },
+        { id: 'u3', displayName: '', email: '', status: 'active' },
+      ] as Member[]);
+
+      expect([...store.memberNames().values()]).toEqual(['Jean', 'm@test.fr', 'u3']);
+      expect(store.activeMembers().map((m) => m.id)).toEqual(['u1', 'u3']);
+    });
+
+    it("une réponse reprise reste « à vérifier » jusqu'à sa confirmation ou sa modification", () => {
+      dossier$.next(
+        dossier({
+          data: { 'vehicle.registration': 'AB-123-CD', 'vehicle.brand': 'Renault' },
+          toVerify: ['vehicle.registration', 'vehicle.brand'],
+        }),
+      );
+      expect(store.toVerify()).toEqual(['vehicle.registration', 'vehicle.brand']);
+
+      store.edit('vehicle.brand', 'Peugeot');
+      expect(store.toVerify()).toEqual(['vehicle.registration']);
+
+      store.confirmVerified('vehicle.registration');
+      expect(store.toVerify()).toEqual([]);
+      expect(service.save).toHaveBeenCalledWith('d1', expect.anything(), expect.objectContaining({ verified: ['vehicle.registration'] }));
+    });
+
+    it('libellés, garanties et besoin enregistré viennent du produit et du dossier', () => {
+      expect(store.labels().get('vehicle.fiscalPower')).toBe('Puissance fiscale');
+      expect(store.guarantees()).toEqual([]);
+      expect(store.need()).toBeNull();
+    });
+
+    it('les réponses restent modifiables pendant la tarification, pas au-delà', () => {
+      dossier$.next(dossier({ status: 'tarification' }));
+      expect(store.answersEditable()).toBe(true);
+      expect(store.editingDuringPricing()).toBe(true);
+      expect(store.editable()).toBe(false);
+
+      dossier$.next(dossier({ status: 'comparaison' }));
+      expect(store.answersEditable()).toBe(false);
+      expect(store.editingDuringPricing()).toBe(false);
+    });
+  });
+
+  describe('Historique', () => {
+    const event = (id: string) => ({ id }) as DossierEvent;
+
+    it('suit la première tranche de l’historique du dossier', () => {
+      expect(service.watchEvents).toHaveBeenCalledWith('c1', 'd1', 20);
+    });
+
+    it('demande une tranche de plus en fin de défilement, une seule fois tant qu’elle n’est pas arrivée', () => {
+      const events$ = new BehaviorSubject({ events: [event('e1')], hasMore: true });
+      service.watchEvents.mockReturnValue(events$);
+      store.select('d2');
+      TestBed.tick();
+
+      store.loadMoreEvents();
+      store.loadMoreEvents();
+      TestBed.tick();
+
+      expect(service.watchEvents).toHaveBeenLastCalledWith('c1', 'd2', 40);
+      expect(store.eventsLimit()).toBe(40);
+      expect(store.events()).toHaveLength(1);
+      expect(store.eventsLoadingMore()).toBe(false);
+    });
+
+    it("ne demande rien quand l'historique est complet", () => {
+      store.loadMoreEvents();
+
+      expect(store.eventsLimit()).toBe(20);
+    });
+
+    it("une écoute refusée affiche l'erreur", () => {
+      service.watchEvents.mockReturnValue(throwError(() => ({ code: 'permission-denied', message: 'Missing permissions.' })));
+      store.select('d2');
+      TestBed.tick();
+
+      expect(store.error()).toContain('droits');
+    });
+  });
+
+  describe('Classement sans suite et corbeille', () => {
+    it('classe le dossier sans suite et compte les tarifications annulées', () => {
+      service.classerSansSuite.mockReturnValueOnce(of({ status: 'sans_suite', cancelledJobs: 2 }));
+      store.classerSansSuite({ dossierId: 'd1', motif: 'Client injoignable' });
+
+      expect(service.classerSansSuite).toHaveBeenCalledExactlyOnceWith('d1', 'Client injoignable');
+      expect(store.notice()?.text).toBe('Dossier classé sans suite. 2 tarification(s) annulée(s).');
+      expect(store.closing()).toBe(false);
+    });
+
+    it('sans tarification en cours, le message ne parle pas d’annulation', () => {
+      store.classerSansSuite({ dossierId: 'd1', motif: 'x' });
+
+      expect(store.notice()?.text).toBe('Dossier classé sans suite.');
+    });
+
+    it('affiche le refus du classement', () => {
+      service.classerSansSuite.mockReturnValueOnce(throwError(() => ({ code: 'functions/failed-precondition', message: 'Déjà souscrit.' })));
+      store.classerSansSuite({ dossierId: 'd1', motif: 'x' });
+
+      expect(store.notice()?.text).toBe('Déjà souscrit.');
+      expect(store.closing()).toBe(false);
+    });
+
+    it('met le dossier à la corbeille', () => {
+      store.remove('d1');
+
+      expect(service.remove).toHaveBeenCalledExactlyOnceWith('d1');
+      expect(store.removeStatus()).toBe('done');
+      expect(store.notice()?.text).toBe('Dossier placé dans la corbeille.');
+
+      store.resetRemoveStatus();
+      expect(store.removeStatus()).toBe('idle');
+    });
+
+    it("signale l'échec de la mise à la corbeille", () => {
+      service.remove.mockReturnValueOnce(throwError(() => ({ code: 'functions/permission-denied', message: 'Réservé à l’administrateur.' })));
+      store.remove('d1');
+
+      expect(store.removeStatus()).toBe('failed');
+      expect(store.notice()?.text).toBe('Réservé à l’administrateur.');
+    });
+  });
+
+  describe('Reprise des pièces du client', () => {
+    const field = (canonicalPath: string, value: string, confidence: number) => ({ canonicalPath, value, confidence }) as OcrField;
+    const piece = (id: string, extra: Partial<DossierDocument>) =>
+      ({ id, type: 'carte_grise', status: 'uploaded', sourceAssureDocumentId: `ad-${id}`, ocrFields: [], ...extra }) as DossierDocument;
+
+    it('lit les pièces du client et remplit seulement les champs vides, avec les valeurs sûres', () => {
+      documents.watchDocuments.mockReturnValue(
+        of([
+          piece('p1', {}),
+          piece('p2', { status: 'analyzed', ocrFields: [field('vehicle.model', '208', 0.9)] }),
+          piece('p3', { sourceAssureDocumentId: undefined }),
+          piece('p4', { type: 'autre' }),
+        ]),
+      );
+      documents.analyze.mockReturnValue(
+        of({
+          status: 'analyzed',
+          ocrFields: [
+            field('vehicle.brand', 'Peugeot', 0.95),
+            field('vehicle.registration', 'ZZ-999-ZZ', 0.99),
+            field('vehicle.energyType', 'diesel', 0.5),
+          ],
+          remaining: 9,
+        }),
+      );
+
+      store.takeClientPieces('d1');
+
+      expect(documents.takeClientPieces).toHaveBeenCalledExactlyOnceWith('d1');
+      expect(documents.watchDocuments).toHaveBeenCalledWith('c1', 'd1');
+      // Seule la pièce du client pas encore lue part à l'IA.
+      expect(documents.analyze).toHaveBeenCalledExactlyOnceWith('d1', 'p1');
+      expect(store.answers()).toEqual({
+        'vehicle.registration': 'AB-123-CD',
+        'vehicle.brand': 'Peugeot',
+        'vehicle.model': '208',
+      });
+      expect(service.save).toHaveBeenCalledExactlyOnceWith(
+        'd1',
+        { 'vehicle.brand': 'Peugeot', 'vehicle.model': '208' },
+        expect.objectContaining({ event: true }),
+      );
+      expect(store.notice()?.text).toMatch(/^2 champ\(s\) rempli\(s\)/);
+      expect(store.clientPiecesReading()).toBe(false);
+    });
+
+    it('une lecture en échec ne bloque pas les pièces suivantes', () => {
+      documents.watchDocuments.mockReturnValue(of([piece('p1', {}), piece('p2', {})]));
+      documents.analyze
+        .mockReturnValueOnce(throwError(() => new Error('IA indisponible')))
+        .mockReturnValueOnce(of({ status: 'analyzed', ocrFields: [field('vehicle.brand', 'Peugeot', 0.95)], remaining: 8 }));
+
+      store.takeClientPieces('d1');
+
+      expect(documents.analyze).toHaveBeenCalledTimes(2);
+      expect(store.answers()['vehicle.brand']).toBe('Peugeot');
+    });
+
+    it('rien à lire : rien n’est réappliqué (un champ vidé reste vide)', () => {
+      documents.watchDocuments.mockReturnValue(
+        of([piece('p1', { status: 'analyzed', ocrFields: [field('vehicle.brand', 'Peugeot', 0.95)] })]),
+      );
+
+      store.takeClientPieces('d1');
+
+      expect(documents.analyze).not.toHaveBeenCalled();
+      expect(store.answers()['vehicle.brand']).toBeUndefined();
+      expect(service.save).not.toHaveBeenCalled();
+      expect(store.clientPiecesReading()).toBe(false);
+    });
+
+    it("une reprise refusée par le serveur ferme l'écran de lecture sans rien remplir", () => {
+      documents.takeClientPieces.mockReturnValueOnce(throwError(() => ({ code: 'functions/internal' })));
+
+      store.takeClientPieces('d1');
+
+      expect(store.clientPiecesReading()).toBe(false);
+      expect(service.save).not.toHaveBeenCalled();
+    });
+
+    it("n'applique rien si le courtier a changé de dossier pendant la lecture", () => {
+      documents.watchDocuments.mockReturnValue(of([piece('p1', {})]));
+      documents.analyze.mockImplementation(() => {
+        dossier$.next(null);
+        store.select('d2');
+        return of({ status: 'analyzed', ocrFields: [field('vehicle.brand', 'Peugeot', 0.95)], remaining: 9 });
+      });
+
+      store.takeClientPieces('d1');
+
+      expect(store.answers()['vehicle.brand']).toBeUndefined();
+      expect(service.save).not.toHaveBeenCalled();
     });
   });
 });

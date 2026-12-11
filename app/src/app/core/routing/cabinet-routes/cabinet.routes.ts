@@ -84,7 +84,7 @@ export const CABINET_ROUTES: Routes = [
       {
         path: '',
         pathMatch: 'full',
-        title: 'Clients — Courtier Intelligent',
+        title: 'Devis — Courtier Intelligent',
         loadComponent: () =>
           import('../../../main/cabinet/assures-module/components/assures/assures-container/assures-container.component').then(
             (c) => c.AssuresContainerComponent,

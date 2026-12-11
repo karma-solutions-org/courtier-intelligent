@@ -1,4 +1,47 @@
-// Tests unitaires à écrire. `it.todo` garde le fichier valide pour Vitest (un fichier sans aucun test le fait échouer).
+import { TestBed } from '@angular/core/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { MatDialog } from '@angular/material/dialog';
+import { page } from 'vitest/browser';
+import { ConfirmDialogData } from '../models/confirm-dialog-data.model';
+import { ConfirmDialogPresentationComponent } from './confirm-dialog-presentation.component';
+
+/** Ouvre la vraie boîte de dialogue : le résultat est celui que reçoit l'appelant. */
+async function open(data: ConfirmDialogData) {
+  TestBed.configureTestingModule({ providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }] });
+  const ref = TestBed.inject(MatDialog).open(ConfirmDialogPresentationComponent, { data });
+  const results: unknown[] = [];
+  ref.afterClosed().subscribe(result => results.push(result));
+  await expect.element(page.getByRole('dialog')).toBeVisible();
+  return { dialog: page.getByRole('dialog'), results };
+}
+
 describe('ConfirmDialogPresentationComponent', () => {
-  it.todo('à écrire');
+  afterEach(() => TestBed.inject(MatDialog).closeAll());
+
+  const DATA: ConfirmDialogData = { title: 'Supprimer le client ?', message: 'Il ira dans la corbeille.', confirm: 'Supprimer' };
+
+  it('titre et message', async () => {
+    const { dialog } = await open(DATA);
+    await expect.element(dialog.getByRole('heading', { name: 'Supprimer le client ?' })).toBeVisible();
+    await expect.element(dialog.getByText('Il ira dans la corbeille.')).toBeVisible();
+  });
+
+  it('confirmer rend true', async () => {
+    const { dialog, results } = await open(DATA);
+    await dialog.getByRole('button', { name: 'Supprimer' }).click();
+    await expect.poll(() => results).toEqual([true]);
+  });
+
+  it('annuler rend false ; le focus part sur « Annuler » (Entrée ne confirme pas par mégarde)', async () => {
+    const { dialog, results } = await open(DATA);
+    await expect.element(dialog.getByRole('button', { name: 'Annuler' })).toHaveFocus();
+    await dialog.getByRole('button', { name: 'Annuler' }).click();
+    await expect.poll(() => results).toEqual([false]);
+  });
+
+  it('libellé d’annulation personnalisé, action destructive marquée', async () => {
+    const { dialog } = await open({ ...DATA, cancel: 'Garder', destructive: true });
+    await expect.element(dialog.getByRole('button', { name: 'Garder' })).toBeVisible();
+    await expect.element(dialog.getByRole('button', { name: 'Supprimer' })).toHaveClass('danger');
+  });
 });
