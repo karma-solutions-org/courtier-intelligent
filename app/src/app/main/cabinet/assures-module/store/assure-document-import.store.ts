@@ -39,6 +39,12 @@ export const AssureDocumentImportStore = signalStore(
   withComputed(({ files }) => ({
     /** Toutes les pièces sont envoyées et ont un type (aucune en cours de reconnaissance ou en échec). */
     canImport: computed(() => files().length > 0 && files().every((picked) => picked.status === 'ready')),
+    /** Des fichiers sont encore en cours d'envoi ou de reconnaissance. */
+    recognizing: computed(() => files().some((picked) => picked.status === 'recognizing')),
+    /** Des pièces prêtes n'ont pas encore été importées (lues puis transmises au formulaire). */
+    pending: computed(() => files().some((picked) => picked.status === 'ready')),
+    /** Un envoi a échoué : la pièce est à retirer ou à redéposer. */
+    failed: computed(() => files().some((picked) => picked.status === 'failed')),
   })),
   withMethods((store, service = inject(AssuresService), auth = inject(AuthStore)) => {
     let nextId = 0;

@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { Assure, AssureDocument, AssureDuplicateReason, AssureDocumentType, AssureOcrValues, AssureReadableType, Dossier } from '@shared';
-import { map, Observable } from 'rxjs';
+import { catchError, combineLatest, map, Observable, of } from 'rxjs';
 import { BackendProvider } from '../../../../core/providers/backend.provider';
 import { DatabaseQueryBuilder, FilterOperator, OrderByDirection } from '../../../../core/providers/database-query.builder';
 import { DatabaseProvider } from '../../../../core/providers/database.provider';
@@ -112,6 +112,25 @@ export class AssuresService {
     return this._database
       .list(DossierModel.entity(cabinetId), new DatabaseQueryBuilder().where('assureId', FilterOperator.isEqualTo, assureId).build())
       .pipe(map(dossiers => dossiers.filter(dossier => !dossier.deletedAt).sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0))));
+  }
+
+  /**
+   * Dossiers de plusieurs clients (colonne « Produit » de la liste), en direct : une requête `assureId in` par lot de
+   * 30 clients (limite Firestore) ; un lot en échec est ignoré. Dossiers dans la corbeille écartés.
+   */
+  watchDossiersOfAssures(cabinetId: string, assureIds: string[]): Observable<Dossier[]> {
+    const unique = [...new Set(assureIds)];
+    if (!unique.length) return of([]);
+    const chunks: string[][] = [];
+    for (let i = 0; i < unique.length; i += 30) chunks.push(unique.slice(i, i + 30));
+    const entity = DossierModel.entity(cabinetId);
+    return combineLatest(
+      chunks.map((chunk) =>
+        this._database
+          .list(entity, new DatabaseQueryBuilder().where('assureId', FilterOperator.whereIn, chunk).build())
+          .pipe(catchError(() => of([] as Dossier[]))),
+      ),
+    ).pipe(map((lots) => lots.flat().filter((dossier) => !dossier.deletedAt)));
   }
 
   /**

@@ -37,6 +37,8 @@ export class AssuresPresentationComponent {
   /** Firestore a d'autres éléments : la sentinelle de bas de liste demande la tranche suivante. */
   readonly hasMore = input(false);
   readonly loadingMore = input(false);
+  /** Produits des dossiers de chaque client affiché (du plus récent au plus ancien). */
+  readonly productsByAssure = input<ReadonlyMap<string, string[]>>(new Map());
   /** Nombre d'éléments chargés (avant filtres) : relance la sentinelle tant qu'elle reste visible. */
   readonly loadedCount = input(0);
   readonly loadMore = output<void>();
@@ -50,7 +52,7 @@ export class AssuresPresentationComponent {
   protected readonly columns: TableColumn[] = [
     { key: 'name', label: this.structure.columns.name },
     { key: 'type', label: this.structure.columns.type },
-    { key: 'identifier', label: this.structure.columns.identifier },
+    { key: 'product', label: this.structure.columns.product },
     { key: 'phone', label: this.structure.columns.phone },
     { key: 'city', label: this.structure.columns.city },
   ];
@@ -60,6 +62,10 @@ export class AssuresPresentationComponent {
 
   protected typeLabel(assure: Assure): string {
     return this.typeLabels[assure.type];
+  }
+
+  protected productsOf(assure: Assure): string {
+    return this.productsByAssure().get(assure.id)?.join(', ') || '—';
   }
 
   protected nameOf(assure: Assure): string {

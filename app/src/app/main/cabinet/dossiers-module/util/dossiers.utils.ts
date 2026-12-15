@@ -1,4 +1,9 @@
-import { CanonicalPath, Dossier, DOSSIER_TRANSITIONS, DossierStatus, foldText, QuestionnaireSection } from '@shared';
+import { CanonicalPath, Dossier, DOSSIER_TRANSITIONS, DossierStatus, foldText, Product, QuestionnaireSection } from '@shared';
+
+/** Produits que le cabinet peut utiliser : actifs au catalogue et activés par l'admin (tous, tant qu'il n'a rien choisi). */
+export function availableProducts(products: Product[], enabledProducts: string[]): Product[] {
+  return products.filter(p => p.active && (enabledProducts.length === 0 || enabledProducts.includes(p.id)));
+}
 
 export interface DossierFilter {
   status: DossierStatus | '';

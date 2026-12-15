@@ -1,12 +1,40 @@
 <h1>{{ structure.createTitle }}</h1>
-<app-assure-document-import-container (pieceRead)="pieces.update(list => [...list, $event])" />
+
+<section class="product" aria-labelledby="devis-product-title">
+  <h2 id="devis-product-title">{{ devisText.productTitle }}</h2>
+  <mat-radio-group
+    class="choices"
+    [value]="devis.productId()"
+    (change)="chooseProduct($event.value)"
+    [attr.aria-label]="devisText.productTitle"
+  >
+    @for (product of devis.availableProducts(); track product.id) {
+      <mat-radio-button [value]="product.id">{{ product.name }}</mat-radio-button>
+    } @empty {
+      <p class="sub">{{ devisText.noProduct }}</p>
+    }
+  </mat-radio-group>
+  @if (productMissing()) {
+    <p class="error" role="alert">{{ devisText.productRequired }}</p>
+  }
+</section>
+
+<app-assure-document-import-container #importer (pieceRead)="pieces.update(list => [...list, $event])" />
 <app-assure-form
   [prefill]="prefill()"
   mode="create"
-  [isPending]="store.isPending()"
+  [isPending]="store.isPending() || devis.starting() || !!awaitingPieces()"
   [error]="store.error()"
   [duplicates]="duplicates()"
   (candidateChanged)="checkDuplicates($event)"
-  (submitted)="store.create($event)"
+  (submitted)="create($event)"
   (cancelled)="back()"
 />
+@if (piecesProblem(); as problem) {
+  <p class="error" role="alert">{{ problem }}</p>
+}
+@if (awaitingPieces()) {
+  <p class="sub" role="status">{{ devisText.readingPieces }}</p>
+} @else if (devis.starting()) {
+  <p class="sub" role="status">{{ devisText.starting }}</p>
+}

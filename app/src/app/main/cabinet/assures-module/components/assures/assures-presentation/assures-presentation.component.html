@@ -74,7 +74,7 @@
         </div>
       </ng-template>
       <ng-template appTableCell="type" let-assure><span class="type">{{ typeLabel(assure) }}</span></ng-template>
-      <ng-template appTableCell="identifier" let-assure><span class="mono">{{ assure.siret || '—' }}</span></ng-template>
+      <ng-template appTableCell="product" let-assure>{{ productsOf(assure) }}</ng-template>
       <ng-template appTableCell="phone" let-assure>{{ assure.phone || '—' }}</ng-template>
       <ng-template appTableCell="city" let-assure>{{ assure.address?.city || '—' }}</ng-template>
     </app-table>

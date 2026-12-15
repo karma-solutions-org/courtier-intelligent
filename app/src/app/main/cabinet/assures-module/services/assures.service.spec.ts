@@ -89,6 +89,25 @@ describe('AssuresService', () => {
       expect(database.calls[0].query).toEqual({ filters: [{ field: 'assureId', operator: '==', value: 'a1' }] });
     });
 
+    it('liste les dossiers de plusieurs clients par lots de 30, sans la corbeille', async () => {
+      database.givenDocuments(DOSSIERS, [{ id: 'd1' }, { id: 'd2', deletedAt: at(1) }]);
+      const ids = Array.from({ length: 31 }, (_, i) => `a${i}`);
+
+      const dossiers = await firstValueFrom(service.watchDossiersOfAssures('c1', [...ids, 'a0']));
+
+      // Le faux fournisseur ignore les filtres : chaque lot renvoie toute la collection.
+      expect(dossiers.map((d) => d.id)).toEqual(['d1', 'd1']);
+      expect(database.calls.map((call) => call.query)).toEqual([
+        { filters: [{ field: 'assureId', operator: 'in', value: ids.slice(0, 30) }] },
+        { filters: [{ field: 'assureId', operator: 'in', value: ['a30'] }] },
+      ]);
+    });
+
+    it('sans client, ne lit aucun dossier', async () => {
+      expect(await firstValueFrom(service.watchDossiersOfAssures('c1', []))).toEqual([]);
+      expect(database.calls).toEqual([]);
+    });
+
     it('liste les pièces du client, de la plus récente à la plus ancienne', async () => {
       database.givenDocuments(`${ASSURES}/a1/ci_documents`, [
         { id: 'p1', createdAt: at(1) },

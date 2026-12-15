@@ -51,6 +51,8 @@ export class ShellContainerComponent {
     const modules = [
       ...this.sections().flatMap((section) => section.items),
       { label: 'Dossiers', url: CabinetRouteContainerModel.DOSSIERS_ROUTE.url },
+      // Hors menu : ouverte depuis la carte du tableau de bord.
+      { label: 'Mes dossiers à traiter', url: CabinetRouteContainerModel.DOSSIERS_TO_PROCESS_ROUTE.url },
     ];
     const match = modules
       .filter((item) => path === item.url || path.startsWith(item.url + '/'))

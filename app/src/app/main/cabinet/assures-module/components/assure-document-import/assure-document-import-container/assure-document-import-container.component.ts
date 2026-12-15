@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject, output, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, output, untracked } from '@angular/core';
 import { ReadPiece } from '../../../models/assure-document-import.model';
 import { AssureDocumentImportStore } from '../../../store/assure-document-import.store';
 import { AssureDocumentImportPresentationComponent } from '../assure-document-import-presentation/assure-document-import-presentation.component';
@@ -21,6 +21,17 @@ export class AssureDocumentImportContainerComponent {
   readonly pieceRead = output<ReadPiece>();
 
   protected readonly store = inject(AssureDocumentImportStore);
+
+  /** État des pièces déposées, pour la page qui les importe elle-même (« Créer le devis »). */
+  readonly busy = computed(() => this.store.busy());
+  readonly recognizing = computed(() => this.store.recognizing());
+  readonly pending = computed(() => this.store.pending());
+  readonly failed = computed(() => this.store.failed());
+
+  /** Importe les pièces déposées, comme le bouton « Importer ». */
+  importPending(): void {
+    this.store.read();
+  }
 
   constructor() {
     // Chaque pièce lue est transmise au formulaire, dans l'ordre de lecture.

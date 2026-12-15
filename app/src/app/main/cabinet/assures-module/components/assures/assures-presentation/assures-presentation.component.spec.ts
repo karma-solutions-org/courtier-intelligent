@@ -40,13 +40,18 @@ describe('AssuresPresentationComponent', () => {
     await expect.element(root.getByRole('link', { name: /Nouveau devis/ })).toHaveAttribute('href', '/espace/clients/nouveau');
   });
 
-  it('une ligne par client : nom affiché (raison sociale pour un pro), type, SIRET, téléphone, ville', async () => {
-    const { root } = await setup({ assures: [LEA, ACME], total: 2 });
+  it('une ligne par devis : nom affiché (raison sociale pour un pro), type, produit, téléphone, ville', async () => {
+    const { root } = await setup({ assures: [LEA, ACME], total: 2, productsByAssure: new Map([['a1', ['Auto', 'Habitation']]]) });
+    await expect.element(root.getByRole('columnheader', { name: 'Produit' })).toBeVisible();
+    await expect.element(root.getByRole('columnheader', { name: 'SIRET' })).not.toBeInTheDocument();
     await expect.element(root.getByRole('link', { name: 'Léa Martin' })).toHaveAttribute('href', '/espace/clients/a1');
     await expect.element(root.getByRole('link', { name: 'ACME SAS' })).toHaveAttribute('href', '/espace/clients/a2');
     await expect.element(root.getByText('lea@b.fr')).toBeVisible();
     await expect.element(root.getByRole('cell', { name: 'Professionnel' })).toBeVisible();
-    await expect.element(root.getByText('12345678901234')).toBeVisible();
+    await expect.element(root.getByRole('cell', { name: 'Auto, Habitation' })).toBeVisible();
+    // Sans dossier : pas de produit.
+    await expect.element(root.getByRole('row', { name: /ACME SAS/ }).getByRole('cell', { name: '—' }).first()).toBeVisible();
+    await expect.element(root.getByText('12345678901234')).not.toBeInTheDocument();
     await expect.element(root.getByText('0612345678')).toBeVisible();
     await expect.element(root.getByText('Lyon')).toBeVisible();
   });

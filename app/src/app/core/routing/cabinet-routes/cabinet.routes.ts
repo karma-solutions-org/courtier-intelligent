@@ -92,7 +92,7 @@ export const CABINET_ROUTES: Routes = [
       },
       {
         path: CabinetRouteContainerModel.CLIENT_NEW_ROUTE.path,
-        title: 'Nouveau client — Courtier Intelligent',
+        title: 'Nouveau devis — Courtier Intelligent',
         canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('../../../main/cabinet/assures-module/components/new-assure/new-assure-container/new-assure-container.component').then(

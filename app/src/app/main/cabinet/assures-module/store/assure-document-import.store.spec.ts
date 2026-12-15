@@ -73,6 +73,8 @@ describe('AssureDocumentImportStore', () => {
 
       expect(store.files()[0].status).toBe('failed');
       expect(store.canImport()).toBe(false);
+      expect(store.failed()).toBe(true);
+      expect(store.pending()).toBe(false);
     });
 
     it("l'import attend la fin de la reconnaissance", () => {
@@ -81,6 +83,19 @@ describe('AssureDocumentImportStore', () => {
 
       expect(store.files()[0].status).toBe('recognizing');
       expect(store.canImport()).toBe(false);
+      expect(store.recognizing()).toBe(true);
+      expect(store.pending()).toBe(false);
+    });
+
+    it('signale les pièces prêtes pas encore importées', () => {
+      expect(store.pending()).toBe(false);
+      store.pick(fileList(pdf('a.pdf')));
+
+      expect(store.pending()).toBe(true);
+      expect(store.recognizing()).toBe(false);
+      expect(store.failed()).toBe(false);
+      store.read();
+      expect(store.pending()).toBe(false);
     });
 
     it('écarte les fichiers refusés (format, plus de 10 Mo) avec un message', () => {

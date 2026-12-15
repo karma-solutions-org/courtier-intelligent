@@ -24,7 +24,7 @@ import { CabinetStatusStore } from '../../../commons/main-module/store/cabinet-s
 import { AssuresService } from '../../assures-module/services/assures.service';
 import { displayName, matchesSearch } from '../../assures-module/util/assures.utils';
 import { DossiersService } from '../services/dossiers.service';
-import { DEFAULT_FILTER, DossierFilter, filterDossiers, needsSearch } from '../util/dossiers.utils';
+import { availableProducts, DEFAULT_FILTER, DossierFilter, filterDossiers, needsSearch } from '../util/dossiers.utils';
 
 /** Taille d'une tranche du défilement infini. */
 export const PAGE_SIZE = 20;
@@ -112,11 +112,7 @@ export const DossiersStore = signalStore(
         () => new Map(store.members().map((m) => [m.id, m.displayName || m.email || m.id])),
       ),
       activeMembers: computed(() => store.members().filter((m) => m.status === 'active')),
-      /** Produits que le cabinet peut utiliser : actifs au catalogue et activés par l'admin (tous, tant qu'il n'a rien choisi). */
-      availableProducts: computed(() => {
-        const enabled = cabinetStatus.cabinet()?.enabledProducts ?? [];
-        return store.products().filter((p) => p.active && (enabled.length === 0 || enabled.includes(p.id)));
-      }),
+      availableProducts: computed(() => availableProducts(store.products(), cabinetStatus.cabinet()?.enabledProducts ?? [])),
       /** Assurés proposés à l'étape 1 : les plus proches de la recherche. */
       assureResults: computed(() =>
         store

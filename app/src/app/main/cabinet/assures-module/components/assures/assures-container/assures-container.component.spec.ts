@@ -4,6 +4,7 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { Assure } from '@shared';
 import { page } from 'vitest/browser';
+import { AssureProductsStore } from '../../../store/assure-products.store';
 import { AssuresStore, DEFAULT_ASSURE_FILTERS } from '../../../store/assures.store';
 import { AssuresPresentationComponent } from '../assures-presentation/assures-presentation.component';
 import { AssuresContainerComponent } from './assures-container.component';
@@ -32,10 +33,16 @@ function fakeStore() {
 
 describe('AssuresContainerComponent', () => {
   let store: ReturnType<typeof fakeStore>;
+  let products: { productsByAssure: ReturnType<typeof signal<ReadonlyMap<string, string[]>>>; watch: ReturnType<typeof vi.fn> };
 
   async function setup() {
     store = fakeStore();
+    products = { productsByAssure: signal<ReadonlyMap<string, string[]>>(new Map([['a1', ['Auto']]])), watch: vi.fn() };
     TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AssuresStore, useValue: store }] });
+    TestBed.overrideComponent(AssuresContainerComponent, {
+      remove: { providers: [AssureProductsStore] },
+      add: { providers: [{ provide: AssureProductsStore, useValue: products }] },
+    });
     const fixture = TestBed.createComponent(AssuresContainerComponent);
     await fixture.whenStable();
     const list = fixture.debugElement.query(By.directive(AssuresPresentationComponent)).componentInstance as AssuresPresentationComponent;
@@ -53,6 +60,17 @@ describe('AssuresContainerComponent', () => {
     expect(list.loadedCount()).toBe(2);
     expect(list.createUrl()).toBe('/espace/clients/nouveau');
     expect(list.detailBaseUrl()).toBe('/espace/clients');
+  });
+
+  it('colonne « Produit » : suit les dossiers des clients affichés', async () => {
+    const { fixture, list } = await setup();
+    expect(list.productsByAssure()).toEqual(new Map([['a1', ['Auto']]]));
+    const ids = products.watch.mock.calls[0][0] as () => string[];
+    expect(ids()).toEqual(['a1']);
+
+    store.filtered.set([LEA, PAUL]);
+    await fixture.whenStable();
+    expect(ids()).toEqual(['a1', 'a2']);
   });
 
   it('recherche, filtres, effacement et suite de la liste passent au store', async () => {

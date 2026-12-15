@@ -29,8 +29,8 @@ async function setup(inputs: Record<string, unknown> = {}) {
 describe('AssureDocumentImportPresentationComponent', () => {
   it('titre et explication', async () => {
     const { root } = await setup();
-    await expect.element(root.getByRole('heading', { name: 'Pré-remplir depuis une pièce' })).toBeVisible();
-    await expect.element(root.getByText(/Importez les pièces du client/)).toBeVisible();
+    await expect.element(root.getByRole('heading', { name: 'Pièces du devis' })).toBeVisible();
+    await expect.element(root.getByText(/Importez le permis, la carte grise/)).toBeVisible();
   });
 
   it('choix des fichiers : PDF, JPG ou PNG, plusieurs à la fois', async () => {
