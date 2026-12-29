@@ -39,6 +39,12 @@ function fakeDossierStore(status: Dossier['status'], addable: Insurer[]) {
     addingInsurers: signal(false),
     guarantees: signal([]),
     addInsurers: vi.fn(),
+    assure: signal(null),
+    documentFields: signal([]),
+    readableDocuments: signal([{ id: 'doc-1', fields: [] }]),
+    documentsReread: signal('idle'),
+    loadReadableDocuments: vi.fn(),
+    rereadDocuments: vi.fn(),
   };
 }
 
@@ -128,6 +134,19 @@ describe('PricingTabContainerComponent', () => {
       }),
     );
     await vi.waitFor(() => expect(dossierStore.addInsurers).toHaveBeenCalledWith(result));
+  });
+
+  it('doit charger les valeurs lues à l’ouverture, et relire les documents quand la boîte de dialogue le demande', async () => {
+    // étant donné
+    const root = open('tarification', [BETA]);
+    await root.getByRole('button', { name: /Ajouter un assureur/ }).click();
+    expect(dossierStore.loadReadableDocuments).toHaveBeenCalledOnce();
+
+    // quand
+    dialog.open.mock.calls[0][1].data.requestReread();
+
+    // alors
+    expect(dossierStore.rereadDocuments).toHaveBeenCalledOnce();
   });
 
   it("doit ne rien enregistrer quand la boîte de dialogue est fermée sans résultat", async () => {

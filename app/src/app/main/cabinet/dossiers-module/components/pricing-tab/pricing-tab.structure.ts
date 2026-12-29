@@ -22,6 +22,19 @@ export const PRICING_TAB_STRUCTURE = {
     button: 'Ajouter un assureur',
     title: 'Ajouter un assureur',
     chooseIntro: 'Choisissez le ou les assureurs à ajouter à la tarification de ce dossier.',
+    /** Titres des deux groupes de questions, et origine d'une réponse déjà connue. */
+    toFill: 'À remplir ou à confirmer',
+    found: 'Déjà trouvé : vérifiez',
+    sources: {
+      document: 'Lu dans vos documents.',
+      client: 'Repris de la fiche du client.',
+      dossier: 'Repris des réponses du dossier.',
+    },
+    unsure: 'À confirmer.',
+    confirm: "C'est correct",
+    reread: 'Relire les documents',
+    rereading: 'Lecture des documents…',
+    rereadFailed: "Les documents n'ont pas pu être relus. Réessayez ou répondez à la main.",
     questionsIntro:
       'Ces assureurs demandent des informations absentes du dossier. Elles y seront enregistrées avec l’ajout.',
     noQuestion: 'Aucune question supplémentaire.',

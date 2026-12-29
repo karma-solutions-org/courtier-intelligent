@@ -8,3 +8,28 @@
   gap: 12px;
   padding-top: 4px;
 }
+
+h3 {
+  margin: 20px 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.source {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--ci-text-muted);
+
+  &.unsure {
+    color: var(--mat-sys-on-surface);
+  }
+
+  &.missing {
+    color: var(--mat-sys-error);
+  }
+}
+
+.error {
+  margin: 0 0 12px;
+  color: var(--mat-sys-error);
+}

@@ -1,7 +1,8 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { CanonicalData, Insurer, QuestionnaireSection, schemaWithComplements } from '@shared';
+import { CanonicalData, Insurer, OcrField, QuestionnaireSection, schemaWithComplements } from '@shared';
 import { page } from 'vitest/browser';
 import { AddInsurerDialogData, AddInsurerDialogPresentationComponent } from './add-insurer-dialog-presentation.component';
 
@@ -48,6 +49,15 @@ const ANSWERS: CanonicalData = {
 
 describe('AddInsurerDialogPresentationComponent', () => {
   let close: ReturnType<typeof vi.fn>;
+  const documentFields = signal<OcrField[]>([]);
+  const reread = signal<'idle' | 'reading' | 'failed'>('idle');
+  let rereadCount = 0;
+
+  beforeEach(() => {
+    documentFields.set([]);
+    reread.set('idle');
+    rereadCount = 0;
+  });
 
   function open() {
     close = vi.fn();
@@ -61,6 +71,11 @@ describe('AddInsurerDialogPresentationComponent', () => {
       productId: 'auto',
       learned: {},
       answers: ANSWERS,
+      client: null,
+      documentFields,
+      readableCount: signal(1),
+      reread,
+      requestReread: () => rereadCount++,
     };
     TestBed.configureTestingModule({
       providers: [
@@ -119,6 +134,70 @@ describe('AddInsurerDialogPresentationComponent', () => {
     expect(close).toHaveBeenCalledWith({
       insurerIds: ['alpha', 'beta'],
       patch: { 'vehicle.version': '1.2 PureTech' },
+    });
+  });
+
+  describe('étant donné une version lue dans les documents du dossier', () => {
+    const read = (confidence: number) => documentFields.set([{ canonicalPath: 'vehicle.version', value: '1.2 PureTech', confidence }]);
+
+    async function askBeta() {
+      const root = open();
+      await root.getByRole('checkbox', { name: 'Beta' }).click();
+      await root.getByRole('button', { name: 'Suivant' }).click();
+      return root;
+    }
+
+    it('doit la remplir, dire d’où elle vient et permettre l’ajout sans ressaisie quand la lecture est sûre', async () => {
+      // étant donné
+      read(0.95);
+      const root = await askBeta();
+      await expect.element(root.getByRole('textbox', { name: 'Version *' })).toHaveValue('1.2 PureTech');
+      await expect.element(root.getByText('Lu dans vos documents.')).toBeVisible();
+
+      // quand
+      await root.getByRole('button', { name: 'Ajouter' }).click();
+
+      // alors
+      expect(close).toHaveBeenCalledWith({ insurerIds: ['alpha', 'beta'], patch: { 'vehicle.version': '1.2 PureTech' } });
+    });
+
+    it('doit attendre la confirmation du courtier quand la lecture est incertaine', async () => {
+      // étant donné
+      read(0.6);
+      const root = await askBeta();
+
+      // quand
+      await root.getByRole('button', { name: 'Ajouter' }).click();
+      // alors
+      expect(close).not.toHaveBeenCalled();
+
+      // quand
+      await root.getByRole('button', { name: "C'est correct : Version" }).click();
+      await root.getByRole('button', { name: 'Ajouter' }).click();
+      // alors
+      expect(close).toHaveBeenCalledWith({ insurerIds: ['alpha', 'beta'], patch: { 'vehicle.version': '1.2 PureTech' } });
+    });
+
+    it('doit proposer de relire les documents tant qu’une réponse manque, puis la remplir', async () => {
+      // étant donné
+      const root = await askBeta();
+
+      // quand
+      await root.getByRole('button', { name: 'Relire les documents' }).click();
+      // alors
+      expect(rereadCount).toBe(1);
+
+      // quand
+      reread.set('reading');
+      // alors
+      await expect.element(root.getByText('Lecture des documents…')).toBeVisible();
+
+      // quand
+      reread.set('idle');
+      read(0.95);
+      // alors
+      await expect.element(root.getByRole('textbox', { name: 'Version *' })).toHaveValue('1.2 PureTech');
+      await expect.element(root.getByRole('button', { name: 'Relire les documents' })).not.toBeInTheDocument();
     });
   });
 

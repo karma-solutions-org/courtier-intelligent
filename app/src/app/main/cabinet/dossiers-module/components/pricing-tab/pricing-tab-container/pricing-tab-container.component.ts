@@ -106,6 +106,7 @@ export class PricingTabContainerComponent {
     if (!dossier) return;
     const insurers = this.dossierStore.insurers();
     const currentInsurerIds = this.dossierStore.chosenInsurerIds();
+    this.dossierStore.loadReadableDocuments();
     const dialog = this._dialog.open<AddInsurerDialogPresentationComponent, AddInsurerDialogData, AddInsurersInput>(
       AddInsurerDialogPresentationComponent,
       {
@@ -118,6 +119,11 @@ export class PricingTabContainerComponent {
           productId: dossier.productId,
           learned: product?.insurerQuestions ?? {},
           answers: this.dossierStore.answers(),
+          client: this.dossierStore.assure(),
+          documentFields: this.dossierStore.documentFields,
+          readableCount: computed(() => this.dossierStore.readableDocuments().length),
+          reread: this.dossierStore.documentsReread,
+          requestReread: () => this.dossierStore.rereadDocuments(),
         },
         width: '640px',
         maxWidth: '95vw',

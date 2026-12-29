@@ -360,6 +360,31 @@ describe('Zephir : lieu de stationnement', () => {
   });
 });
 
+describe('Seconde ligne d’adresse (Oyat : « Adresse (suite) »)', () => {
+  const street = field({ key: 'text:adresse1', name: 'oAdresse1', label: 'Adresse' });
+
+  it.each([
+    { label: 'Adresse(suite)' },
+    { label: 'Adresse (suite) :' },
+    { label: "Complément d'adresse" },
+    { label: 'Adresse', placeholder: "Complément d'adresse" },
+    { label: 'Adresse 2' },
+    { label: 'Adresse', autocomplete: 'address-line2' },
+  ])('doit ne jamais y recopier l’adresse : %o', extra => {
+    // étant donné
+    const second = field({ key: 'text:adresse2', name: 'oAdresse2', ...extra });
+
+    // alors
+    expect(mapFields([street, second]).map(m => m.canonicalPath)).toEqual(['client.address.street', null]);
+    expect(isCompatible(second, 'client.address.street')).toBe(false);
+  });
+
+  it('doit garder l’adresse dans un champ simple', () => {
+    // alors
+    for (const label of ['Adresse', 'Adresse postale', 'Numéro et nom de la rue']) expect(best({ label }).canonicalPath).toBe('client.address.street');
+  });
+});
+
 describe('isCompatible : question Oui / Non', () => {
   it('doit ne jamais viser une donnée qui n’est pas un oui / non (usage du véhicule)', () => {
     // étant donné

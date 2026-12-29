@@ -52,9 +52,20 @@ const isYesNoField =(field: FormField): boolean =>
   field.options.length === 2 &&
   field.options.every(option => /^(oui|non|yes|no)$/i.test(option.label.trim()));
 
+/**
+ * Seconde ligne d'adresse (Oyat : « Adresse (suite) », « Complément d'adresse ») : étage, bâtiment… Le dossier n'a pas cette
+ * information, et l'adresse elle-même va dans le premier champ : la recopier ici donnerait deux fois la même ligne.
+ */
+export function isAddressComplement(field: FormField): boolean {
+  if (field.autocomplete === 'address-line2' || field.autocomplete === 'address-line3') return true;
+  const text = normalize(`${field.label} ${field.placeholder ?? ''}`);
+  return /\badresse (suite|2|ligne 2)\b|\bcomplement (d )?adresse\b|\bsuite (de )?(l )?adresse\b/.test(text);
+}
+
 export function isCompatible(field: FormField, path: CanonicalPath): boolean {
   // Question ajoutée depuis un extranet : elle a été créée à partir de ce champ même (mémoire), son type lui correspond.
   if (isExtraPath(path)) return true;
+  if (path === 'client.address.street' && isAddressComplement(field)) return false;
   if (!COMPATIBLE_KINDS[PATH_EXPECTED[path]].includes(field.kind)) return false;
   // Une question Oui / Non ne reçoit qu'un oui / non du dossier : « Le véhicule est-il utilisé pour… taxis, location ? »
   // (Zephir) n'est pas l'usage du véhicule (« Privé »), qu'on ne saurait y cocher. Sauf un choix que le remplissage

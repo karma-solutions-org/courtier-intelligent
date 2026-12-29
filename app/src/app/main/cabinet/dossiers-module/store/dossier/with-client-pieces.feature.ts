@@ -18,6 +18,7 @@ import {
   finalize,
   from,
   map,
+  mergeMap,
   of,
   pipe,
   switchMap,
@@ -40,6 +41,9 @@ import { DossierStoreState } from './dossier.state';
 
 /** Confiance d'une valeur à montrer « à confirmer », juste sous le seuil des valeurs écrites sans demander. */
 const ASK_CONFIDENCE = OCR_CONFIDENCE_THRESHOLD - 0.01;
+
+/** Documents relus en même temps. */
+const REREAD_CONCURRENCY = 3;
 
 /** Pièces importées à la création du client (carte grise, permis…) : reprises dans le dossier, lues, rangées dans les champs vides. */
 export function withClientPieces() {
@@ -177,6 +181,72 @@ export function withClientPieces() {
                   );
                 }),
                 catchError(() => EMPTY),
+              );
+            }),
+          ),
+        ),
+
+        /** Charge les valeurs déjà lues dans les documents du dossier (ajout d'un assureur). Rien n'est écrit dans le dossier. */
+        loadReadableDocuments: rxMethod<void>(
+          pipe(
+            switchMap(() => {
+              const dossierId = store.selectedId();
+              const cabinetId = authStore.cabinetId();
+              if (!dossierId || !cabinetId) return EMPTY;
+              return documents.watchDocuments(cabinetId, dossierId).pipe(
+                take(1),
+                tap((list) => {
+                  if (store.selectedId() !== dossierId) return;
+                  const readableDocuments = list
+                    .filter((document) => isAnalyzableDocumentType(document.type))
+                    .map((document) => ({
+                      id: document.id,
+                      fields: document.status === 'analyzed' ? document.ocrFields : [],
+                    }));
+                  patchState(store, { readableDocuments, documentsReread: 'idle' });
+                }),
+                catchError(() => EMPTY),
+              );
+            }),
+          ),
+        ),
+
+        /**
+         * Relit les documents chargés, à la demande du courtier : une question découverte depuis (ou une lecture ancienne) n'y
+         * a pas encore de réponse. Un document dont la relecture échoue garde ses valeurs.
+         */
+        rereadDocuments: rxMethod<void>(
+          pipe(
+            exhaustMap(() => {
+              const dossierId = store.selectedId();
+              const list = store.readableDocuments();
+              if (!dossierId || !list.length) return EMPTY;
+              let failed = 0;
+              patchState(store, { documentsReread: 'reading' });
+              return from(list).pipe(
+                mergeMap(
+                  ({ id }) =>
+                    documents.analyze(dossierId, id).pipe(
+                      tap(({ status, ocrFields }) => {
+                        if (store.selectedId() !== dossierId) return;
+                        if (status !== 'analyzed') failed++;
+                        else
+                          patchState(store, {
+                            readableDocuments: store
+                              .readableDocuments()
+                              .map((document) => (document.id === id ? { id, fields: ocrFields } : document)),
+                          });
+                      }),
+                      catchError(() => {
+                        failed++;
+                        return EMPTY;
+                      }),
+                    ),
+                  REREAD_CONCURRENCY,
+                ),
+                finalize(() => {
+                  if (store.selectedId() === dossierId) patchState(store, { documentsReread: failed ? 'failed' : 'idle' });
+                }),
               );
             }),
           ),

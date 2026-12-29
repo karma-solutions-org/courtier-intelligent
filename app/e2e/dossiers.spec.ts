@@ -5,6 +5,7 @@ import {
   resetEmulators,
   seedAssure,
   seedCabinet,
+  seedDiscoveredQuestions,
   seedDossier,
   seedReadDocument,
   type TestUser,
@@ -167,5 +168,71 @@ test.describe('étant donné un brouillon avec une carte grise déjà lue', () =
     await expect
       .poll(() => readAnswers(cabinetId, dossierId))
       .toMatchObject({ 'vehicle.registration': 'AB-123-CD', 'vehicle.brand': 'Renault' });
+  });
+});
+
+test.describe("étant donné un dossier en tarification, avec un permis déjà lu, et un assureur qui pose d'autres questions", () => {
+  let restoreCatalog: () => Promise<void>;
+
+  test.beforeEach(async () => {
+    restoreCatalog = await seedDiscoveredQuestions('assureur-oyat-local', [
+      { canonicalPath: 'extra.e2e_ville_naissance', label: 'Ville de naissance', type: 'text' },
+      {
+        canonicalPath: 'extra.e2e_npp',
+        label: 'Avez-vous été résilié pour non-paiement (NPP) ?',
+        type: 'boolean',
+      },
+      { canonicalPath: 'extra.e2e_loisir', label: 'Loisir préféré', type: 'text' },
+    ]);
+  });
+
+  test.afterEach(() => restoreCatalog());
+
+  test("doit ne demander que ce qui manque quand le courtier ajoute l'assureur, et tout enregistrer", async ({
+    page,
+  }) => {
+    // étant donné
+    const dossierId = await seedDossier(cabinetId, {
+      reference: _MY_COMPLETE,
+      assureId,
+      assignedTo: uid,
+      status: 'tarification',
+      insurerIds: ['assureur-test-local'],
+      needValidated: true,
+      data: { 'insuranceHistory.wasTerminated': false },
+    });
+    await seedReadDocument(
+      cabinetId,
+      dossierId,
+      [{ canonicalPath: 'extra.e2e_ville_naissance', value: 'Lyon', confidence: 0.95 }],
+      'permis',
+    );
+    await signIn(page, _COURTIER);
+    await page.goto(`/espace/dossiers/${dossierId}`);
+
+    // quand
+    await page.getByRole('button', { name: 'Ajouter un assureur' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('checkbox', { name: /Démo type Oyat/ }).check();
+    await dialog.getByRole('button', { name: 'Suivant' }).click();
+
+    // alors
+    await expect(
+      dialog.getByRole('heading', { name: 'À remplir ou à confirmer (1)' }),
+    ).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: 'Déjà trouvé : vérifiez (2)' })).toBeVisible();
+
+    // quand
+    await dialog.getByRole('textbox', { name: 'Loisir préféré' }).fill('Lecture');
+    await dialog.getByRole('button', { name: 'Ajouter' }).click();
+
+    // alors
+    await expect
+      .poll(() => readAnswers(cabinetId, dossierId))
+      .toMatchObject({
+        'extra.e2e_ville_naissance': 'Lyon',
+        'extra.e2e_npp': false,
+        'extra.e2e_loisir': 'Lecture',
+      });
   });
 });

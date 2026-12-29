@@ -13,6 +13,7 @@ export * from './pricing';
 export * from './question-matching';
 export * from './comparison';
 export * from './choice-synonyms';
+export * from './dossier-deductions';
 export * from './documents';
 export * from './proposal';
 export * from './assure-format';

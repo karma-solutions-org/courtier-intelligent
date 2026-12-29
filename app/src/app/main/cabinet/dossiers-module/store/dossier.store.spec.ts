@@ -1039,4 +1039,50 @@ describe('DossierStore', () => {
       expect(service.save).not.toHaveBeenCalled();
     });
   });
+
+  describe('Documents relus pour l’ajout d’un assureur', () => {
+    const field = (canonicalPath: string, value: string) => ({ canonicalPath, value, confidence: 0.95 }) as OcrField;
+    const read = (id: string, extra: Partial<DossierDocument> = {}) =>
+      ({ id, type: 'permis', status: 'analyzed', ocrFields: [field('driver.lastName', id)], ...extra }) as DossierDocument;
+
+    beforeEach(() => {
+      documents.watchDocuments.mockReturnValue(of([read('p1'), read('p2', { status: 'failed' }), read('p3', { type: 'autre' })]));
+      store.loadReadableDocuments();
+    });
+
+    it('doit charger les valeurs déjà lues sans rien écrire dans le dossier', () => {
+      // alors
+      expect(store.documentFields()).toEqual([field('driver.lastName', 'p1')]);
+      expect(store.readableDocuments().map((document) => document.id)).toEqual(['p1', 'p2']);
+      expect(service.save).not.toHaveBeenCalled();
+    });
+
+    it('doit remplacer les valeurs des documents relus', () => {
+      // étant donné
+      documents.analyze.mockReturnValue(of({ status: 'analyzed', ocrFields: [field('vehicle.brand', 'Kia')], remaining: 5 }));
+
+      // quand
+      store.rereadDocuments();
+
+      // alors
+      expect(documents.analyze.mock.calls).toEqual([
+        ['d1', 'p1'],
+        ['d1', 'p2'],
+      ]);
+      expect(store.documentFields()).toEqual([field('vehicle.brand', 'Kia'), field('vehicle.brand', 'Kia')]);
+      expect(store.documentsReread()).toBe('idle');
+    });
+
+    it('doit garder les valeurs connues et signaler l’échec quand une relecture échoue', () => {
+      // étant donné
+      documents.analyze.mockReturnValue(throwError(() => new Error('IA indisponible')));
+
+      // quand
+      store.rereadDocuments();
+
+      // alors
+      expect(store.documentFields()).toEqual([field('driver.lastName', 'p1')]);
+      expect(store.documentsReread()).toBe('failed');
+    });
+  });
 });

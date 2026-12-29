@@ -52,6 +52,10 @@ export interface DossierState {
   clientPiecesReading: boolean;
   /** Valeurs incertaines lues dans les documents, pour des champs encore vides : à confirmer par le courtier. */
   readToConfirm: OcrField[];
+  /** Documents du dossier que l'IA sait lire, avec leurs valeurs lues (chargés pour l'ajout d'un assureur). */
+  readableDocuments: { id: string; fields: OcrField[] }[];
+  /** Relecture des documents demandée par le courtier : en cours, ou en échec. */
+  documentsReread: 'idle' | 'reading' | 'failed';
   /** Ajout d'assureurs pendant la tarification en file ou en cours : le bouton reste grisé. */
   addingInsurers: boolean;
   /** Réponses reprises confirmées par le courtier (« C'est à jour »), en attendant la mise à jour du dossier. */
@@ -88,6 +92,8 @@ export const initialDossierState: DossierState = {
   removeStatus: 'idle',
   clientPiecesReading: false,
   readToConfirm: [],
+  readableDocuments: [],
+  documentsReread: 'idle',
   addingInsurers: false,
   confirmed: [],
 };

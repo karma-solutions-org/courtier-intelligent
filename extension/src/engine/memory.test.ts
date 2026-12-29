@@ -112,6 +112,18 @@ describe('applyMemory', () => {
     expect(fromMemory.size).toBe(0);
   });
 
+  it('doit oublier une mémoire qui recopie l’adresse dans « Adresse (suite) »', () => {
+    // étant donné
+    const second = field('suite', { label: 'Adresse(suite)', placeholder: "Complément d'adresse" });
+
+    // quand
+    const { mappings, rejected } = applyMemory([second], [mapping('suite', 'uncertain')], [entry('suite', 'client.address.street')], ['client.address.street']);
+
+    // alors
+    expect(mappings[0].canonicalPath).toBeNull();
+    expect(rejected).toEqual(['suite']);
+  });
+
   it('doit ignorer une entrée de la mémoire pour un champ qui n’est plus dans la page', () => {
     // quand
     const { mappings } = applyMemory([field('nom')], [mapping('nom', 'unmapped')], [entry('disparu', 'client.lastName')], ALLOWED);

@@ -76,6 +76,8 @@ export function withDossierDerived() {
         labels: computed(() => labelsByPath(schema())),
         /** Valeurs lues à confirmer dont le champ est toujours vide (remplies à la main entre-temps, elles n'ont plus d'objet). */
         toConfirm: computed(() => store.readToConfirm().filter(({ canonicalPath }) => !isAnswered(store.answers()[canonicalPath]))),
+        /** Toutes les valeurs lues dans les documents chargés du dossier. */
+        documentFields: computed(() => store.readableDocuments().flatMap((document) => document.fields)),
         /** Référentiel des garanties du produit : base des garanties indispensables et souhaitées. */
         guarantees: computed(() => product()?.guaranteeCatalog ?? []),
         need: computed<NeedAnalysis | null>(() => store.dossier()?.needAnalysis ?? null),

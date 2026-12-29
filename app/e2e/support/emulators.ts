@@ -187,11 +187,12 @@ export async function seedReadDocument(
   cabinetId: string,
   dossierId: string,
   ocrFields: { canonicalPath: string; value: unknown; confidence: number }[],
+  type: 'carte_grise' | 'permis' = 'carte_grise',
 ): Promise<void> {
   await _db()
     .collection(`ci_cabinets/${cabinetId}/ci_dossiers/${dossierId}/ci_documents`)
     .add({
-      type: 'carte_grise',
+      type,
       status: 'analyzed',
       fileName: 'carte-grise.pdf',
       storagePath: `cabinets/${cabinetId}/dossiers/${dossierId}/documents/carte-grise.pdf`,
@@ -199,6 +200,30 @@ export async function seedReadDocument(
       createdBy: 'e2e',
       createdAt: FieldValue.serverTimestamp(),
     });
+}
+
+/**
+ * Ajoute au produit des questions obligatoires découvertes sur l'extranet d'un assureur, comme `champs-signaler` ; rend
+ * de quoi remettre le catalogue comme avant (il n'est publié qu'une fois pour tous les tests).
+ */
+export async function seedDiscoveredQuestions(
+  insurerId: string,
+  questions: Record<string, unknown>[],
+): Promise<() => Promise<void>> {
+  const product = _db().doc(`ci_products/${PRODUCT_ID}`);
+  const questionnaireSchema = (await product.get()).get('questionnaireSchema') as unknown[];
+  const source = { insurerId, origin: 'http://localhost', fieldKey: 'e2e', required: true };
+  const section = {
+    title: 'Questions des extranets',
+    discovered: true,
+    questions: questions.map((question) => ({
+      ...question,
+      required: true,
+      discoveredOn: [source],
+    })),
+  };
+  await product.update({ questionnaireSchema: [...questionnaireSchema, section] });
+  return async () => void (await product.update({ questionnaireSchema }));
 }
 
 /** Les réponses enregistrées d'un dossier, par chemin canonique. */

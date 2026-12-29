@@ -5,16 +5,48 @@
     <app-extranet-picker [insurers]="data.candidates" [checked]="chosen()" (toggled)="toggle($event)" />
   } @else if (questions().length) {
     <p class="intro">{{ text.questionsIntro }}</p>
-    <div class="questions">
-      @for (question of questions(); track question.canonicalPath) {
-        <app-question-field
-          [question]="question"
-          [value]="answers()[question.canonicalPath]"
-          [showMissing]="touched()"
-          (changed)="set(question.canonicalPath, $event)"
-        />
+    @if (data.reread() === 'reading') {
+      <p class="intro" role="status">{{ text.rereading }}</p>
+      <mat-progress-bar mode="indeterminate" />
+    } @else {
+      @if (data.reread() === 'failed') {
+        <p class="error" role="alert">{{ text.rereadFailed }}</p>
       }
-    </div>
+      @if (canReread()) {
+        <button mat-stroked-button type="button" class="reread" (click)="data.requestReread()">{{ text.reread }}</button>
+      }
+    }
+    @for (group of groups(); track group.title) {
+      <h3>{{ group.title }} ({{ group.questions.length }})</h3>
+      <div class="questions">
+        @for (question of group.questions; track question.canonicalPath) {
+          <div>
+            <app-question-field
+              [question]="question"
+              [value]="answers()[question.canonicalPath]"
+              [showMissing]="touched()"
+              (changed)="set(question.canonicalPath, $event)"
+            />
+            @if (untouched(question.canonicalPath); as answer) {
+              <p class="source" [class.unsure]="!answer.sure" [class.missing]="!answer.sure && touched()">
+                {{ text.sources[answer.source] }}
+                @if (!answer.sure) {
+                  {{ text.unsure }}
+                  <button
+                    mat-button
+                    type="button"
+                    [attr.aria-label]="text.confirm + ' : ' + question.label"
+                    (click)="set(question.canonicalPath, answer.value)"
+                  >
+                    {{ text.confirm }}
+                  </button>
+                }
+              </p>
+            }
+          </div>
+        }
+      </div>
+    }
   } @else {
     <p class="intro" role="status">{{ text.noQuestion }}</p>
   }
