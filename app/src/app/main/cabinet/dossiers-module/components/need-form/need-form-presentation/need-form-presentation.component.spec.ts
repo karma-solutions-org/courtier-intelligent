@@ -73,12 +73,14 @@ describe('NeedFormPresentationComponent', () => {
     tester = new NeedFormTester();
   });
 
-  it("enregistre le besoin saisi : montants numériques (0 compris), notes nettoyées, champs vides à null", async () => {
+  it("doit enregistrer le besoin saisi : montants numériques (0 compris), notes nettoyées, champs vides à null", async () => {
+    // quand
     await tester.budget.fill('650');
     await tester.deductible.fill('0');
     await tester.notes.fill('  Client sensible au prix  ');
     await tester.save.click();
 
+    // alors
     expect(tester.savedNeeds).toEqual([
       {
         coverageLevel: null,
@@ -91,42 +93,60 @@ describe('NeedFormPresentationComponent', () => {
     ]);
   });
 
-  it("ne propose d'enregistrer qu'après une modification", async () => {
+  it("doit ne proposer d'enregistrer qu'après une modification", async () => {
+    // étant donné
     tester.setInputs({ need: savedNeed() });
 
+    // alors
     await expect.element(tester.save).toBeDisabled();
+
+    // quand
     await tester.budget.fill('700');
+
+    // alors
     await expect.element(tester.save).toBeEnabled();
   });
 
-  it('affiche le besoin enregistré', async () => {
+  it('doit afficher le besoin enregistré', async () => {
+    // étant donné
     tester.setInputs({ need: savedNeed({ budgetMax: 600, notes: 'RAS' }) });
 
+    // alors
     await expect.element(tester.budget).toHaveValue(600);
     await expect.element(tester.notes).toHaveValue('RAS');
     await expect.element(tester.root.getByText(/Enregistrée : il reste à la valider/)).toBeVisible();
   });
 
-  it('refuse un montant négatif', async () => {
+  it('doit refuser un montant négatif', async () => {
+    // quand
     await tester.budget.fill('-5');
     await tester.save.click();
 
+    // alors
     await expect.element(tester.root.getByText('Montant positif attendu').first()).toBeVisible();
     expect(tester.savedNeeds).toEqual([]);
   });
 
-  describe('Suggestions', () => {
-    it('affiche pourquoi elles sont proposées, et les applique au formulaire sans les enregistrer', async () => {
+  describe('étant donné une suggestion de couverture', () => {
+    it('doit afficher pourquoi elle est proposée, et l’appliquer au formulaire sans l’enregistrer quand le courtier la choisit', async () => {
+      // étant donné
       tester.setInputs({ suggestion: SUGGESTION });
 
+      // alors
       await expect.element(tester.root.getByText(/Véhicule récent \(2 ans\)/)).toBeVisible();
+
+      // quand
       await tester.applySuggestion.click();
 
+      // alors
       // Pas enregistré tant que le courtier ne le décide pas, et modifiable avant.
       expect(tester.savedNeeds).toEqual([]);
+
+      // quand
       await tester.budget.fill('800');
       await tester.save.click();
 
+      // alors
       expect(tester.savedNeeds[0]).toMatchObject({
         coverageLevel: 'tous_risques',
         budgetMax: 800,
@@ -135,90 +155,119 @@ describe('NeedFormPresentationComponent', () => {
       });
     });
 
-    it('ne suggère ni budget ni franchise', async () => {
+    it('doit ne suggérer ni budget ni franchise', async () => {
+      // étant donné
       tester.setInputs({ suggestion: SUGGESTION });
+
+      // quand
       await tester.applySuggestion.click();
 
+      // alors
       await expect.element(tester.budget).toHaveValue(null);
       await expect.element(tester.deductible).toHaveValue(null);
     });
 
-    it("n'affiche rien sans suggestion, ni en consultation seule", async () => {
-      await expect.element(tester.applySuggestion).not.toBeInTheDocument();
-
+    it('doit ne rien afficher en consultation seule', async () => {
+      // étant donné
       tester.setInputs({ suggestion: SUGGESTION, readonly: true });
+
+      // alors
       await expect.element(tester.applySuggestion).not.toBeInTheDocument();
     });
   });
 
-  describe('Garanties', () => {
-    it('une garantie indispensable disparaît des garanties souhaitées', async () => {
-      tester.setInputs({ need: savedNeed({ mandatoryGuarantees: [], niceToHave: ['VOL'] }) });
-
-      await tester.root.getByRole('combobox', { name: 'Garanties indispensables' }).click();
-      await page.getByRole('option', { name: 'Vol' }).click();
-      await userEvent.keyboard('{Escape}');
-      await tester.save.click();
-
-      const saved = tester.savedNeeds[0];
-      expect(saved.mandatoryGuarantees).toContain('VOL');
-      expect(saved.niceToHave).not.toContain('VOL');
-    });
+  it("doit ne rien afficher quand il n'y a pas de suggestion", async () => {
+    // alors
+    await expect.element(tester.applySuggestion).not.toBeInTheDocument();
   });
 
-  describe('Validation du besoin', () => {
+  it('doit retirer des garanties souhaitées une garantie devenue indispensable', async () => {
+    // étant donné
+    tester.setInputs({ need: savedNeed({ mandatoryGuarantees: [], niceToHave: ['VOL'] }) });
+
+    // quand
+    await tester.root.getByRole('combobox', { name: 'Garanties indispensables' }).click();
+    await page.getByRole('option', { name: 'Vol' }).click();
+    await userEvent.keyboard('{Escape}');
+    await tester.save.click();
+
+    // alors
+    const saved = tester.savedNeeds[0];
+    expect(saved.mandatoryGuarantees).toContain('VOL');
+    expect(saved.niceToHave).not.toContain('VOL');
+  });
+
+  describe('étant donné un dossier « Complet », dont le besoin est à valider', () => {
     beforeEach(() => tester.setInputs({ status: 'complet' }));
 
-    it("un seul bouton à l'étape « Complet » : Valider", async () => {
+    it("doit proposer un seul bouton : Valider", async () => {
+      // étant donné
       tester.setInputs({ need: savedNeed() });
 
+      // alors
       await expect.element(tester.validate).toBeVisible();
       await expect.element(tester.save).not.toBeInTheDocument();
     });
 
-    it("ne peut pas être validé sans niveau de couverture", async () => {
+    it("doit ne pas permettre de valider sans besoin saisi, et doit demander un niveau de couverture", async () => {
+      // alors
       await expect.element(tester.validate).toBeDisabled();
       await expect.element(tester.root.getByText('Choisissez un niveau de couverture pour pouvoir valider.')).toBeVisible();
+    });
 
+    it('doit ne pas permettre de valider un besoin sans niveau de couverture', async () => {
+      // étant donné
       tester.setInputs({ need: savedNeed({ coverageLevel: null }) });
+
+      // alors
       await expect.element(tester.validate).toBeDisabled();
     });
 
-    it('valide directement un besoin déjà enregistré', async () => {
+    it('doit valider directement un besoin déjà enregistré quand le courtier clique « Valider »', async () => {
+      // étant donné
       tester.setInputs({ need: savedNeed() });
 
+      // quand
       await tester.validate.click();
 
+      // alors
       expect(tester.savedNeeds).toEqual([]);
       expect(tester.validations).toBe(1);
     });
 
-    it('enregistre la saisie en cours puis valide, en un clic', async () => {
+    it('doit enregistrer la saisie en cours puis valider, en un clic', async () => {
+      // étant donné
       tester.setInputs({ need: savedNeed() });
       await tester.budget.fill('900');
 
+      // quand
       await tester.validate.click();
 
+      // alors
       expect(tester.savedNeeds).toHaveLength(1);
       expect(tester.savedNeeds[0].budgetMax).toBe(900);
       expect(tester.validations).toBe(1);
     });
 
-    it('un besoin validé affiche sa date et prévient que le modifier annule la validation', async () => {
+    it('doit afficher la date de validation et prévenir que modifier le besoin annule la validation quand il est validé', async () => {
+      // étant donné
       tester.setInputs({
         need: savedNeed({ validatedAt: { toMillis: () => new Date('2026-10-09T10:00:00').getTime() } }),
         status: 'besoin_valide',
       });
 
+      // alors
       await expect.element(tester.root.getByText(/Validée le/)).toBeVisible();
       await expect.element(tester.root.getByText(/annule sa validation/)).toBeVisible();
       await expect.element(tester.validate).not.toBeInTheDocument();
     });
   });
 
-  it("est consultable seulement au-delà de l'analyse du besoin", async () => {
+  it("doit être consultable seulement au-delà de l'analyse du besoin", async () => {
+    // étant donné
     tester.setInputs({ need: savedNeed(), readonly: true, status: 'tarification' });
 
+    // alors
     await expect.element(tester.root.getByText(/consultable seulement/)).toBeVisible();
     await expect.element(tester.budget).toBeDisabled();
     await expect.element(tester.save).not.toBeInTheDocument();

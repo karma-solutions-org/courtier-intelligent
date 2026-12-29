@@ -21,7 +21,8 @@ describe('FormRunner : liste sans option correspondant au dossier', () => {
     document.body.innerHTML = '';
   });
 
-  it('signale la question avec les options de l’extranet, sans rien choisir au hasard', async () => {
+  it('doit signaler la question avec les options de l’extranet, sans rien choisir au hasard', async () => {
+    // étant donné
     document.body.innerHTML = `
       <form>
         <label for="nom">Nom</label><input id="nom" name="nom">
@@ -42,8 +43,11 @@ describe('FormRunner : liste sans option correspondant au dossier', () => {
       quietMs: 20,
       settleTimeoutMs: 300,
     });
+
+    // quand
     await runner.start();
 
+    // alors
     expect((document.getElementById('prof') as HTMLSelectElement).value).toBe('');
     const profession = reported.find(field => field.label === 'Profession');
     expect(profession).toMatchObject({ kind: 'select', required: true });

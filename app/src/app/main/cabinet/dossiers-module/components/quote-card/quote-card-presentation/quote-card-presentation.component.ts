@@ -71,7 +71,7 @@ export class QuoteCardPresentationComponent {
   readonly launch = output<void>();
   readonly openExtranet = output<void>();
   /** Annule le job en cours (bloqué, extension fermée…). */
-  readonly cancel = output<void>();
+  readonly cancelRequested = output<void>();
   readonly answered = output<CanonicalData>();
   /** Ouvre la saisie manuelle de l'offre (ou sa correction). */
   readonly manualEntry = output<void>();

@@ -10,6 +10,7 @@ npm install
 npm run build:dev          # dist/ de développement (localhost autorisé, sourcemaps) : à charger dans chrome://extensions
 npm run build:demo         # idem, avec les faux extranets (npm run demo:extranet…, ports 8090-8094)
 npm run build:emulators    # idem, mais vise les emulators Firebase locaux (auth 9099, firestore 8080, functions 5001)
+npm run build:e2e          # idem, pour les E2E de l'app (projet demo-courtier-intelligent, identifiant fixe)
 npm run watch              # build de développement reconstruit à chaque modification
 npm run build              # build de PRODUCTION (paquet à publier) : sans localhost ni sourcemaps
 npm test                   # 615 tests (Vitest + jsdom)

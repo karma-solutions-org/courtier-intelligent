@@ -62,7 +62,8 @@ describe('PARCOURS OYAT : étape « Conducteur 1 »', () => {
     document.body.innerHTML = '';
   });
 
-  it('lit chaque question de sa ligne, remplit l’étape, puis clique « > Continuer Devis »', async () => {
+  it('doit lire chaque question de sa ligne, remplir l’étape, puis cliquer « > Continuer Devis »', async () => {
+    // étant donné
     const oyat = mountOyat(document);
     oyat.onLeave((_page, form) => ({
       dateEffet: ['oDateReprise_jour', 'oDateReprise_mois', 'oDateReprise_annee'].map(name => value(form, name)).join('/'),
@@ -75,8 +76,10 @@ describe('PARCOURS OYAT : étape « Conducteur 1 »', () => {
       crm: value(form, 'oCRM'),
     }));
 
+    // quand
     await runJourney(oyat, job, { origin: OYAT_ORIGIN, finalPage: 'tarifs' });
 
+    // alors
     expect(oyat.visited).toEqual(OYAT_PAGES.map(page => page.name));
     // Date d'effet : aucune donnée du dossier n'y correspond, elle reste celle de l'extranet.
     expect(oyat.snapshots['conducteur:dateEffet']).toBe('//');
@@ -97,7 +100,8 @@ describe('PARCOURS OYAT : le questionnaire apprend ce que demande l’extranet',
     document.body.innerHTML = '';
   });
 
-  it('après un parcours, un dossier Oyat ne pose que les questions d’Oyat', async () => {
+  it('doit ne poser à un dossier Oyat que les questions d’Oyat quand un parcours a eu lieu', async () => {
+    // étant donné
     const question = (canonicalPath: string): Question => ({ canonicalPath: canonicalPath as Question['canonicalPath'], label: canonicalPath, type: 'text', required: false });
     const discovered = (canonicalPath: string, insurerId: string): Question => ({
       ...question(canonicalPath),
@@ -115,11 +119,13 @@ describe('PARCOURS OYAT : le questionnaire apprend ce que demande l’extranet',
       },
     ];
 
+    // quand
     const { seen } = await runJourney(mountOyat(document), job, { origin: OYAT_ORIGIN, finalPage: 'tarifs' });
     const learned = learnInsurerQuestions(schema, undefined, seen, OYAT_ORIGIN).questions;
     const extras = ['extra.civilite', 'extra.situation_matrimoniale', 'extra.ville_naissance'];
     const pathsOf = (sections: QuestionnaireSection[]) => sections.flatMap(section => section.questions.map(q => q.canonicalPath as string));
 
+    // alors
     // Appris : seulement ce qu'Oyat a demandé (aucune question d'un autre extranet ou du catalogue hors Oyat).
     expect(learned.length).toBeGreaterThan(10);
     for (const path of learned) expect([...oyatPaths, ...extras], path).toContain(path);

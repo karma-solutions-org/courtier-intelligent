@@ -1,6 +1,7 @@
 <div class="auth-card">
   <app-logo class="auth-logo" [size]="44" />
-  <p class="auth-subtitle">{{ structure.subtitle }}</p>
+  <!-- Le titre de la page (pas de titre visible au-dessus) : un h1 qui garde l'apparence du sous-titre. -->
+  <h1 class="auth-subtitle">{{ structure.subtitle }}</h1>
 
   @if (notice()) {
     <p class="auth-notice" role="status">{{ notice() }}</p>

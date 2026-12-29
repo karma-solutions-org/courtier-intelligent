@@ -28,6 +28,8 @@ export interface Mapping {
   source: MappingSource;
   /** Meilleurs candidats (pour l'IA et la correction manuelle). */
   candidates: Candidate[];
+  /** Réponse Oui / Non déduite du dossier (voir derived-answers.ts) : écrite à la place de la valeur du chemin. */
+  derived?: boolean;
 }
 
 /** Chemins « texte » que les extranets proposent volontiers dans une liste déroulante. */

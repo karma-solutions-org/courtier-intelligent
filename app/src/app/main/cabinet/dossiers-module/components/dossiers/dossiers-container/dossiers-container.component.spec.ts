@@ -58,16 +58,22 @@ describe('DossiersContainerComponent', () => {
     return { fixture, list, root: page.elementLocator(fixture.nativeElement) };
   }
 
-  it('lignes : client, produit (identifiant à défaut) et courtier (« — » à défaut)', async () => {
+  it('doit donner à chaque ligne le client, le produit (identifiant à défaut) et le courtier (« — » à défaut)', async () => {
+    // étant donné
     const { list } = await setup();
+
+    // alors
     expect(list.rows().map(row => [row.dossier.id, row.assureName, row.productName, row.courtierName])).toEqual([
       ['1', 'Client a-1', 'Auto', 'Léa'],
       ['2', 'Client a-2', 'mrh', '—'],
     ]);
   });
 
-  it('options des filtres : produits, et courtiers par nom (email à défaut)', async () => {
+  it('doit proposer en filtres les produits, et les courtiers par nom (email à défaut)', async () => {
+    // étant donné
     const { list } = await setup();
+
+    // alors
     expect(list.products()).toEqual([{ id: 'auto', label: 'Auto' }]);
     expect(list.courtiers()).toEqual([
       { id: 'u1', label: 'Léa' },
@@ -75,8 +81,11 @@ describe('DossiersContainerComponent', () => {
     ]);
   });
 
-  it('état de la liste ; la sentinelle compte aussi les résultats de recherche', async () => {
+  it("doit transmettre l'état de la liste, la sentinelle comptant aussi les résultats de recherche", async () => {
+    // étant donné
     const { list } = await setup();
+
+    // alors
     expect(list.total()).toBe(3);
     expect(list.hasMore()).toBe(true);
     expect(list.searchUnavailable()).toBe(true);
@@ -85,32 +94,48 @@ describe('DossiersContainerComponent', () => {
     expect(list.baseUrl()).toBe('/espace/dossiers');
   });
 
-  it('filtres, réinitialisation et suite de la liste passent au store', async () => {
+  it('doit passer au store les filtres, la réinitialisation et la suite de la liste quand la vue les demande', async () => {
+    // étant donné
     const { list } = await setup();
+
+    // quand
     list.filterChanged.emit({ query: 'AUTO' });
     list.filterReset.emit();
     list.loadMore.emit();
+
+    // alors
     expect(store.setFilter).toHaveBeenCalledWith({ query: 'AUTO' });
     expect(store.resetFilter).toHaveBeenCalled();
     expect(store.loadMore).toHaveBeenCalled();
   });
 
-  describe('accès depuis un compteur du tableau de bord (?statut=)', () => {
-    it('tous les dossiers du cabinet dans ce statut', async () => {
+  describe('étant donné un accès depuis un compteur du tableau de bord (?statut=)', () => {
+    it('doit filtrer tous les dossiers du cabinet dans ce statut', async () => {
+      // quand
       await setup('/espace/dossiers?statut=tarification');
+
+      // alors
       expect(store.setFilter).toHaveBeenCalledWith({ ...EMPTY_FILTER, status: 'tarification' });
     });
 
-    it('statut inconnu ou absent : filtre inchangé', async () => {
+    it('doit laisser le filtre inchangé quand le statut est inconnu ou absent', async () => {
+      // quand
       await setup('/espace/dossiers?statut=nimporte');
+
+      // alors
       expect(store.setFilter).not.toHaveBeenCalled();
     });
   });
 
-  it("affiche l'erreur du store", async () => {
+  it("doit afficher l'erreur du store", async () => {
+    // étant donné
     const { fixture, root } = await setup();
+
+    // quand
     store.error.set('Lecture impossible.');
     await fixture.whenStable();
+
+    // alors
     await expect.element(root.getByRole('alert')).toHaveTextContent('Lecture impossible.');
   });
 });

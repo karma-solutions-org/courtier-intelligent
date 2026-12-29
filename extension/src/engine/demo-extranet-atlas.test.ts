@@ -90,14 +90,18 @@ afterEach(() => {
 });
 
 describe('Extranet de démonstration Atlas Mutuelle', () => {
-  it("l'accueil n'a aucun champ (ni mot de passe) et mène à l'étude", () => {
+  it("doit n'avoir aucun champ (ni mot de passe) sur l'accueil, qui mène à l'étude", () => {
+    // étant donné
     load('index.html');
+
+    // alors
     expect(analyzeForm(document).fields).toEqual([]);
     expect(document.querySelector('input[type="password"]')).toBeNull();
     expect(document.querySelector('a[href="etude.html"]')?.textContent).toContain('Démarrer une étude tarifaire');
   });
 
-  it('chaque étape est reconnue (barre de progression) et ses champs reliés sans IA', () => {
+  it('doit reconnaître chaque étape (barre de progression) et relier ses champs sans IA', () => {
+    // étant donné
     load('etude.html');
     runApp();
     const steps = [...document.querySelectorAll<HTMLElement>('.atl-etape')];
@@ -106,6 +110,7 @@ describe('Extranet de démonstration Atlas Mutuelle', () => {
       document.querySelector('[role="progressbar"]')!.setAttribute('aria-valuenow', String(index + 1));
     };
 
+    // alors
     // Étape 1 : la compagnie actuelle n'apparaît qu'après « Oui ».
     expect(detectStepHint(document)).toEqual({ current: 1, total: 4 });
     expect(isFinalStep(document, detectStepHint(document))).toBe(false);
@@ -113,14 +118,21 @@ describe('Extranet de démonstration Atlas Mutuelle', () => {
     expect(mappedPaths()).toEqual(
       ['insuranceHistory.currentlyInsured', 'insuranceHistory.bonusMalus', 'insuranceHistory.claimsCount', 'insuranceHistory.wasTerminated'].sort(),
     );
+
+    // quand
     byId('atl-bloc-assureur').hidden = false;
+
+    // alors
     expect(mappedPaths()).toContain('insuranceHistory.previousInsurer');
     const step1 = analyzeForm(document).fields;
     expect(step1.find(f => f.label === 'Actuellement assuré(e) ?')?.inputType).toBe('aria-radio');
     expect(step1.find(f => f.label === "Compagnie d'assurance actuelle")?.inputType).toBe('custom-select');
     expect(step1.find(f => f.label.startsWith('Suspension'))?.kind).toBe('checkbox');
 
+    // quand
     showStep(1);
+
+    // alors
     expect(mappedPaths()).toEqual(
       ['driver.lastName', 'driver.firstName', 'driver.birthDate', 'driver.licenseDate', 'driver.licenseType', 'driver.socioProfessionalCategory'].sort(),
     );
@@ -128,7 +140,10 @@ describe('Extranet de démonstration Atlas Mutuelle', () => {
     expect(step2.find(f => f.label === 'Date de naissance')?.inputType).toBe('split-dmy');
     expect(step2.find(f => f.label === "Date d'obtention du permis")?.inputType).toBe('month');
 
+    // quand
     showStep(2);
+
+    // alors
     expect(mappedPaths()).toEqual(
       [
         'vehicle.vehicleType',
@@ -145,7 +160,10 @@ describe('Extranet de démonstration Atlas Mutuelle', () => {
     );
     expect(analyzeForm(document).fields.find(f => f.label === 'Type de véhicule')?.options.map(o => o.label)).toEqual(['Tourisme', 'Utilitaire', 'Deux-roues']);
 
+    // quand
     showStep(3);
+
+    // alors
     expect(mappedPaths()).toEqual(
       ['client.lastName', 'client.firstName', 'client.birthDate', 'client.email', 'client.phone', 'client.address.street', 'client.address.postalCode', 'client.address.city'].sort(),
     );
@@ -154,7 +172,8 @@ describe('Extranet de démonstration Atlas Mutuelle', () => {
     expect(findNextButton(document)).toBeNull();
   });
 
-  it('parcours complet : 4 étapes remplies et validées par le moteur, puis proposition mensuelle lue', async () => {
+  it('doit remplir et valider les 4 étapes, puis lire la proposition mensuelle quand le courtier lance le calcul', async () => {
+    // étant donné
     load('etude.html');
     runApp();
     const states: RunState[] = [];
@@ -170,10 +189,12 @@ describe('Extranet de démonstration Atlas Mutuelle', () => {
     });
     const visited = () => Number(document.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow'));
     try {
+      // quand
       await runner.start();
       // Le moteur clique « Étape suivante » sur les étapes 1 à 3, jamais « Découvrir mon tarif ».
       await until(() => visited() === 4 && states.at(-1)?.phase === 'awaiting_submit');
 
+      // alors
       // Étape 1 (remplie avant de passer) : radio dessiné, liste maison révélée par « Oui », case à cocher.
       expect(document.querySelector('[data-champ="hist_assure"] [aria-checked="true"]')?.getAttribute('data-value')).toBe('oui');
       expect(byId('atl-assureur').getAttribute('data-value')).toBe('MACIF');
@@ -196,12 +217,15 @@ describe('Extranet de démonstration Atlas Mutuelle', () => {
       expect(byId('atl-sou-ville').value).toBe('Toulouse');
       expect(states.some(state => state.phase === 'capture_review')).toBe(false);
 
+      // quand
       // Le courtier lance le calcul ; la proposition s'affiche sur la même page et le moteur la lit.
       document.querySelector<HTMLButtonElement>('#atl-etude button[type="submit"]')!.click();
       await until(() => states.some(state => state.phase === 'capture_review'));
     } finally {
       runner.stop();
     }
+
+    // alors
     const offer = states.find(state => state.phase === 'capture_review')!.capture!.offer!;
     const shown = (id: string) => Number(byId(id).textContent!.replace(/[^\d,]/g, '').replace(',', '.'));
     expect(offer.premiumMonthly).toBe(shown('atl-mensuel'));

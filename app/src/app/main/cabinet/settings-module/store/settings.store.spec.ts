@@ -52,7 +52,8 @@ describe('SettingsStore', () => {
   });
 
   describe('lecture', () => {
-    it('lit le cabinet, les membres, le catalogue et les invitations encore valables', () => {
+    it('doit lire le cabinet, les membres, le catalogue et les invitations encore valables', () => {
+      // alors
       expect(store.cabinet()?.name).toBe('Cabinet');
       expect(store.members()).toHaveLength(1);
       expect(store.products()).toHaveLength(1);
@@ -60,49 +61,77 @@ describe('SettingsStore', () => {
       expect(store.invitations().map((i) => i.id)).toEqual(['valide']);
     });
 
-    it('une lecture refusée affiche l’erreur et nomme la collection en console, sans arrêter les autres', () => {
+    it('doit afficher l’erreur et nommer la collection en console, sans arrêter les autres, quand une lecture est refusée', () => {
+      // étant donné
       const console$ = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       service.watchMembers.mockReturnValueOnce(throwError(() => ({ code: 'permission-denied', message: 'x' })));
+
+      // quand
       cabinetId.set('c2');
       TestBed.tick();
 
+      // alors
       expect(store.error()).toContain('droits');
       expect(console$).toHaveBeenCalledWith('[Paramètres] lecture « membres » refusée :', 'permission-denied');
       expect(store.cabinet()?.name).toBe('Cabinet');
       console$.mockRestore();
     });
 
-    it('compte les réinitialisations d’appareil du mois en cours seulement', () => {
+    it('doit compter les réinitialisations d’appareil du mois en cours', () => {
+      // étant donné
       expect(store.deviceResetsUsed()).toBe(0);
 
+      // quand
+      cabinet$.next({ id: 'c1', deviceResets: { month: thisMonth(), count: 2 } } as Cabinet);
+
+      // alors
+      expect(store.deviceResetsUsed()).toBe(2);
+    });
+
+    it('doit ignorer les réinitialisations d’appareil quand elles datent d’un mois passé', () => {
+      // étant donné
       cabinet$.next({ id: 'c1', deviceResets: { month: thisMonth(), count: 2 } } as Cabinet);
       expect(store.deviceResetsUsed()).toBe(2);
 
+      // quand
       cabinet$.next({ id: 'c1', deviceResets: { month: '2000-01', count: 5 } } as Cabinet);
+
+      // alors
       expect(store.deviceResetsUsed()).toBe(0);
     });
   });
 
   describe('journal', () => {
-    it('lit la première tranche et en demande une de plus en fin de défilement', () => {
+    it('doit lire la première tranche', () => {
+      // alors
       expect(service.watchAuditLog).toHaveBeenCalledWith('c1', 20);
       expect(store.auditLog()).toHaveLength(1);
+    });
 
+    it('doit demander une seule tranche de plus quand le défilement atteint la fin', () => {
+      // étant donné
       service.watchAuditLog.mockReturnValueOnce(new Subject());
+
+      // quand
       store.loadMoreAuditLog();
       store.loadMoreAuditLog();
       TestBed.tick();
 
+      // alors
       expect(service.watchAuditLog).toHaveBeenLastCalledWith('c1', 40);
       expect(service.watchAuditLog).toHaveBeenCalledTimes(2);
       expect(store.auditLogLoadingMore()).toBe(true);
     });
 
-    it("une lecture refusée affiche l'erreur et arrête le chargement", () => {
+    it("doit afficher l'erreur et arrêter le chargement quand une lecture est refusée", () => {
+      // étant donné
       service.watchAuditLog.mockReturnValueOnce(throwError(() => ({ code: 'permission-denied', message: 'x' })));
+
+      // quand
       store.loadMoreAuditLog();
       TestBed.tick();
 
+      // alors
       expect(store.error()).toContain('droits');
       expect(store.auditLogLoadingMore()).toBe(false);
     });
@@ -117,47 +146,75 @@ describe('SettingsStore', () => {
       ['cancelInvitation', 'cancelInvitation', 'i1', ['i1'], 'Invitation annulée.'],
       ['setStatus', 'setStatus', { uid: 'u2', status: 'disabled' }, ['u2', 'disabled'], 'Statut du membre modifié.'],
       ['resetDevice', 'resetDevice', 'u2', ['u2'], 'Appareil réinitialisé : le membre peut se connecter depuis son nouvel appareil.'],
-    ] as const)('%s appelle le service et confirme', (method, serviceMethod, input, args, message) => {
+    ] as const)('doit appeler le service et confirmer quand %s est demandé', (method, serviceMethod, input, args, message) => {
+      // quand
       (store[method] as (value: unknown) => void)(input);
 
+      // alors
       if (args) expect(service[serviceMethod]).toHaveBeenCalledWith(...args);
       else expect(service[serviceMethod]).toHaveBeenCalledOnce();
       expect(store.successMessage()).toBe(message);
       expect(store.isFulfilled()).toBe(true);
     });
 
-    it('envoie le logo du cabinet courant', () => {
+    it('doit envoyer le logo du cabinet courant et confirmer', () => {
+      // étant donné
       const file = new File(['x'], 'logo.png');
+
+      // quand
       store.uploadLogo(file);
 
+      // alors
       expect(service.uploadLogo).toHaveBeenCalledWith('c1', file);
       expect(store.successMessage()).toBe('Logo mis à jour.');
+    });
 
+    it('doit effacer le message de réussite quand il a été montré', () => {
+      // étant donné
+      const file = new File(['x'], 'logo.png');
+      store.uploadLogo(file);
+      expect(store.successMessage()).toBe('Logo mis à jour.');
+
+      // quand
       store.clearMessage();
+
+      // alors
       expect(store.successMessage()).toBeNull();
     });
 
-    it('sans cabinet, une écriture sur le cabinet est ignorée sans bloquer le formulaire', () => {
+    it('doit ignorer une écriture sur le cabinet, sans bloquer le formulaire, quand il n’y a pas de cabinet', () => {
+      // étant donné
       cabinetId.set(null);
+
+      // quand
       store.saveCabinet(INFO);
 
+      // alors
       expect(service.updateCabinet).not.toHaveBeenCalled();
       expect(store.requestStatus()).toBe('idle');
     });
 
-    it('affiche le refus du serveur', () => {
+    it('doit afficher le refus du serveur', () => {
+      // étant donné
       service.invite.mockReturnValueOnce(throwError(() => ({ code: 'functions/already-exists', message: 'Déjà membre.' })));
+
+      // quand
       store.invite({ email: 'a@test.fr', role: 'courtier' });
 
+      // alors
       expect(store.error()).toBe('Déjà membre.');
       expect(store.successMessage()).toBeNull();
     });
 
-    it('ignore une seconde action pendant la première', () => {
+    it('doit ignorer une seconde action pendant la première', () => {
+      // étant donné
       service.setRole.mockReturnValueOnce(new Subject());
+
+      // quand
       store.setRole({ uid: 'u2', role: 'admin' });
       store.setRole({ uid: 'u3', role: 'admin' });
 
+      // alors
       expect(service.setRole).toHaveBeenCalledOnce();
       expect(store.isPending()).toBe(true);
     });

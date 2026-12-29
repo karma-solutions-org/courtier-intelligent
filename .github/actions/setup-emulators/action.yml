@@ -1,0 +1,39 @@
+name: Set up emulators
+description: >-
+  Install courtier-intelligent-back's functions, the Java the Firebase emulators
+  run on, and cache the emulators the Firebase CLI downloads (D-05).
+
+inputs:
+  backend-dir:
+    description: The courtier-intelligent-back checkout, as app/scripts/with-emulators.mjs reads it from COURTIER_BACKEND_DIR.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # Its functions/scripts/emulators-e2e.mjs compiles the functions with `tsc`
+    # and starts the emulators with the Firebase CLI version it pins.
+    - name: Install courtier-intelligent-back's functions
+      shell: bash
+      working-directory: ${{ inputs.backend-dir }}/functions
+      run: npm ci
+
+    # The Firestore and Storage emulators need Java 21 or later.
+    - name: Set up Java
+      uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: 21
+
+    # Each Firebase CLI version downloads its own emulators, so the version
+    # emulators-e2e.mjs pins keys the cache.
+    - name: Read the Firebase CLI version
+      id: version
+      shell: bash
+      run: echo "version=$(grep -oP 'firebase-tools@\K[0-9.]+' '${{ inputs.backend-dir }}/functions/scripts/emulators-e2e.mjs')" >> "$GITHUB_OUTPUT"
+
+    - name: Cache the emulators
+      uses: actions/cache@v6
+      with:
+        path: ~/.cache/firebase/emulators
+        key: firebase-emulators-${{ runner.os }}-${{ steps.version.outputs.version }}

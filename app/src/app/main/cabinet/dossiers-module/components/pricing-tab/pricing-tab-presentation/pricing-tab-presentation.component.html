@@ -59,7 +59,7 @@
         [schemaQuestions]="questions()"
         [answers]="answers()"
         (launch)="launch.emit(card)"
-        (cancel)="cancel.emit(card)"
+        (cancelRequested)="cancelRequested.emit(card)"
         (openExtranet)="openExtranet.emit(card)"
         (answered)="answered.emit({ card, answers: $event })"
         (manualEntry)="manualEntry.emit(card)"

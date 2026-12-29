@@ -29,7 +29,8 @@ describe('FormRunner : choix d’une question ajoutée depuis un autre extranet'
     document.body.innerHTML = '';
   });
 
-  it('le code `M` choisit l’option « Marié(e) »', async () => {
+  it('doit choisir l’option « Marié(e) » quand la réponse est le code `M`', async () => {
+    // étant donné
     document.body.innerHTML = `
       <form>
         <label for="nom">Nom</label><input id="nom" name="nom">
@@ -46,7 +47,11 @@ describe('FormRunner : choix d’une question ajoutée depuis un autre extranet'
       quietMs: 20,
       settleTimeoutMs: 300,
     });
+
+    // quand
     await runner.start();
+
+    // alors
     expect((document.getElementById('sit') as HTMLSelectElement).value).toBe('2');
   });
 });

@@ -43,7 +43,8 @@ describe('NON-RÉGRESSION ZEPHIR : parcours Auto complet jusqu’aux tarifs', ()
     document.body.innerHTML = '';
   });
 
-  it('remplit chaque page, ajoute les sinistres, valide le résumé et les déclarations, puis lit le tarif', async () => {
+  it('doit remplir chaque page, ajouter les sinistres, valider le résumé et les déclarations, puis lire le tarif', async () => {
+    // étant donné
     const zephir = mountZephir(document);
     zephir.onLeave((_page, form) => ({
       garage: pressedAnswer(form, 'GARAGE'),
@@ -54,8 +55,10 @@ describe('NON-RÉGRESSION ZEPHIR : parcours Auto complet jusqu’aux tarifs', ()
       type: form.querySelector<HTMLSelectElement>('select[name="typeSinistre1"]')?.value ?? null,
     }));
 
+    // quand
     const { offer } = await runJourney(zephir, job, { origin: ZEPHIR_ORIGIN, finalPage: 'tarifs' });
 
+    // alors
     // Toutes les pages, dans l'ordre, sans refus de Zephir.
     expect(zephir.visited).toEqual(ZEPHIR_PAGES.map(page => page.name));
     expect(zephir.refused).toEqual([]);

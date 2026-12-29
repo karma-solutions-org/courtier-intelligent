@@ -94,34 +94,62 @@ describe('SettingsContainerComponent', () => {
     return { fixture, root, openTab, panel };
   }
 
-  it('onglet Cabinet : informations et logo enregistrés par le store', async () => {
+  it('doit transmettre le cabinet au formulaire de l’onglet Cabinet', async () => {
+    // étant donné
     const { root, panel } = await setup();
+
+    // alors
     await expect.element(root.getByRole('heading', { name: 'Paramètres du cabinet' })).toBeVisible();
     const form = panel(CabinetFormPresentationComponent);
     expect(form.cabinet()).toBe(CABINET);
+  });
+
+  it('doit enregistrer les informations et le logo par le store quand le formulaire de l’onglet Cabinet les émet', async () => {
+    // étant donné
+    const { panel } = await setup();
+    const form = panel(CabinetFormPresentationComponent);
     const info = { name: 'Cabinet Durand', orias: null, address: null, phone: null, email: null };
     const logo = new File(['x'], 'logo.png');
+
+    // quand
     form.saved.emit(info);
     form.logoSelected.emit(logo);
+
+    // alors
     expect(store.saveCabinet).toHaveBeenCalledWith(info);
     expect(store.uploadLogo).toHaveBeenCalledWith(logo);
   });
 
-  it('onglet Membres : limites de l’offre, utilisateur courant, actions', async () => {
+  it('doit transmettre à l’onglet Membres les limites de l’offre et l’utilisateur courant quand il s’ouvre', async () => {
+    // étant donné
     const { openTab, panel } = await setup();
+
+    // quand
     await openTab('Membres');
+
+    // alors
     const members = panel(MembersPanelPresentationComponent);
     expect(members.maxUtilisateurs()).toBe(5);
     expect(members.deviceResetsQuota()).toBe(4);
     expect(members.maxAppareilsParUtilisateur()).toBe(2);
     expect(members.deviceResetsUsed()).toBe(1);
     expect(members.currentUid()).toBe('u1');
+  });
 
+  it('doit passer au store les actions de l’onglet Membres', async () => {
+    // étant donné
+    const { openTab, panel } = await setup();
+    await openTab('Membres');
+    const members = panel(MembersPanelPresentationComponent);
+
+    // quand
     members.invited.emit({ email: 'paul@b.fr', role: 'courtier' } as never);
     members.roleChanged.emit({ uid: 'u2', role: 'admin' } as never);
     members.statusChanged.emit({ uid: 'u2', status: 'disabled' } as never);
     members.invitationCancelled.emit('i1' as never);
     members.deviceReset.emit('u2' as never);
+
+    // alors
     expect(store.invite).toHaveBeenCalledWith({ email: 'paul@b.fr', role: 'courtier' });
     expect(store.setRole).toHaveBeenCalledWith({ uid: 'u2', role: 'admin' });
     expect(store.setStatus).toHaveBeenCalledWith({ uid: 'u2', status: 'disabled' });
@@ -129,45 +157,81 @@ describe('SettingsContainerComponent', () => {
     expect(store.resetDevice).toHaveBeenCalledWith('u2');
   });
 
-  it("limites par défaut tant que le cabinet n'est pas chargé", async () => {
+  it("doit appliquer les limites par défaut quand l'onglet Membres s'ouvre avant le chargement du cabinet", async () => {
+    // étant donné
     const { fixture, openTab, panel } = await setup();
     store.cabinet.set(null);
     await fixture.whenStable();
+
+    // quand
     await openTab('Membres');
+
+    // alors
     const members = panel(MembersPanelPresentationComponent);
     expect([members.maxUtilisateurs(), members.deviceResetsQuota(), members.maxAppareilsParUtilisateur()]).toEqual([3, 2, 1]);
   });
 
-  it('onglet Assureurs et produits : choix actuels du cabinet, enregistrement', async () => {
+  it('doit transmettre à l’onglet Assureurs et produits les choix actuels du cabinet quand il s’ouvre', async () => {
+    // étant donné
     const { openTab, panel } = await setup();
+
+    // quand
     await openTab('Assureurs et produits');
+
+    // alors
     const catalog = panel(CatalogPanelPresentationComponent);
     expect(catalog.enabledProducts()).toEqual(['auto']);
     expect(catalog.enabledInsurers()).toEqual(['alpha']);
     expect(catalog.autoSubmitInsurers()).toEqual(['alpha']);
+  });
+
+  it('doit enregistrer les choix quand l’onglet Assureurs et produits les émet', async () => {
+    // étant donné
+    const { openTab, panel } = await setup();
+    await openTab('Assureurs et produits');
+    const catalog = panel(CatalogPanelPresentationComponent);
+
+    // quand
     catalog.saved.emit({ enabledProducts: [] } as never);
+
+    // alors
     expect(store.saveCatalogChoices).toHaveBeenCalledWith({ enabledProducts: [] });
   });
 
-  it("bilan de fiabilité calculé seulement à l'ouverture de son onglet", async () => {
+  it("doit calculer le bilan de fiabilité seulement quand son onglet s'ouvre", async () => {
+    // étant donné
     const { openTab } = await setup();
     expect(reliability.ensureLoaded).not.toHaveBeenCalled();
+
+    // quand
     await openTab('Fiabilité des extranets');
+
+    // alors
     expect(reliability.ensureLoaded).toHaveBeenCalledTimes(1);
   });
 
-  it('onglet Connexions : suite du journal', async () => {
+  it('doit charger la suite du journal quand l’onglet Connexions la demande', async () => {
+    // étant donné
     const { openTab, panel } = await setup();
     await openTab('Connexions');
+
+    // quand
     panel(AuditLogPanelPresentationComponent).loadMore.emit();
+
+    // alors
     expect(store.loadMoreAuditLog).toHaveBeenCalled();
   });
 
-  it('erreur affichée ; message de réussite montré puis effacé', async () => {
+  it("doit afficher l'erreur, puis montrer et effacer le message de réussite quand le store les signale", async () => {
+    // étant donné
     const { fixture } = await setup();
+
+    // quand
     store.error.set('Enregistrement impossible.');
     store.successMessage.set('Cabinet enregistré.');
     await fixture.whenStable();
+
+    // alors
     // Le localisateur de l'hôte s'appuie sur son texte, que l'erreur modifie : recherche dans la page.
     await expect.element(page.getByRole('alert')).toHaveTextContent('Enregistrement impossible.');
     expect(snackBar.open).toHaveBeenCalledWith('Cabinet enregistré.', undefined, { duration: 3000 });

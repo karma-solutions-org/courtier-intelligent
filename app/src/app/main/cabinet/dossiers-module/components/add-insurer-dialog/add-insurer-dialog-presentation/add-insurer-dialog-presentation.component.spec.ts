@@ -73,61 +73,85 @@ describe('AddInsurerDialogPresentationComponent', () => {
     return page.elementLocator(fixture.nativeElement);
   }
 
-  it('propose les assureurs pas encore choisis, et attend un choix pour continuer', async () => {
+  it('doit proposer les assureurs pas encore choisis, et n’activer « Suivant » que quand un assureur est coché', async () => {
+    // étant donné
     const root = open();
 
+    // alors
     await expect.element(root.getByRole('checkbox', { name: 'Beta' })).toBeVisible();
     await expect.element(root.getByRole('checkbox', { name: 'Gamma' })).toBeVisible();
     await expect.element(root.getByRole('checkbox', { name: 'Alpha' })).not.toBeInTheDocument();
     await expect.element(root.getByRole('button', { name: 'Suivant' })).toBeDisabled();
 
+    // quand
     await root.getByRole('checkbox', { name: 'Beta' }).click();
 
+    // alors
     await expect.element(root.getByRole('button', { name: 'Suivant' })).toBeEnabled();
   });
 
-  it('pose seulement les questions obligatoires ajoutées et sans réponse, puis renvoie assureurs et réponses', async () => {
+  it('doit poser seulement les questions obligatoires ajoutées et sans réponse, puis renvoyer assureurs et réponses quand elles sont remplies', async () => {
+    // étant donné
     const root = open();
+
+    // quand
     await root.getByRole('checkbox', { name: 'Beta' }).click();
     await root.getByRole('button', { name: 'Suivant' }).click();
 
+    // alors
     // Le prénom est déjà renseigné : seule la version est demandée.
     await expect.element(root.getByRole('textbox', { name: 'Version *' })).toBeVisible();
     await expect.element(root.getByRole('textbox', { name: 'Prénom *' })).not.toBeInTheDocument();
 
+    // quand
     // Sans réponse : rien n'est renvoyé, le champ est signalé.
     await root.getByRole('button', { name: 'Ajouter' }).click();
+
+    // alors
     expect(close).not.toHaveBeenCalled();
     await expect.element(root.getByText('Ce champ est obligatoire')).toBeVisible();
 
+    // quand
     await root.getByRole('textbox', { name: 'Version *' }).fill('1.2 PureTech');
     await root.getByRole('button', { name: 'Ajouter' }).click();
 
+    // alors
     expect(close).toHaveBeenCalledWith({
       insurerIds: ['alpha', 'beta'],
       patch: { 'vehicle.version': '1.2 PureTech' },
     });
   });
 
-  it("sans question à poser : « Aucune question supplémentaire. », et l'ajout part sans réponse", async () => {
+  it("doit afficher « Aucune question supplémentaire. » et ajouter sans réponse quand il n'y a aucune question à poser", async () => {
+    // étant donné
     const root = open();
+
+    // quand
     await root.getByRole('checkbox', { name: 'Gamma' }).click();
     await root.getByRole('button', { name: 'Suivant' }).click();
 
+    // alors
     await expect.element(root.getByText('Aucune question supplémentaire.')).toBeVisible();
+
+    // quand
     await root.getByRole('button', { name: 'Ajouter' }).click();
 
+    // alors
     expect(close).toHaveBeenCalledWith({ insurerIds: ['alpha', 'gamma'], patch: {} });
   });
 
-  it('plusieurs assureurs : leurs questions sont réunies, dans l’ordre de la liste proposée', async () => {
+  it('doit réunir les questions de plusieurs assureurs, dans l’ordre de la liste proposée, quand on en coche plusieurs', async () => {
+    // étant donné
     const root = open();
+
+    // quand
     await root.getByRole('checkbox', { name: 'Gamma' }).click();
     await root.getByRole('checkbox', { name: 'Beta' }).click();
     await root.getByRole('button', { name: 'Suivant' }).click();
     await root.getByRole('textbox', { name: 'Version *' }).fill('GT Line');
     await root.getByRole('button', { name: 'Ajouter' }).click();
 
+    // alors
     expect(close).toHaveBeenCalledWith({
       insurerIds: ['alpha', 'beta', 'gamma'],
       patch: { 'vehicle.version': 'GT Line' },

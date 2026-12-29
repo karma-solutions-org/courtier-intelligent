@@ -40,36 +40,54 @@ describe('AcceptInvitationContainerComponent', () => {
     return page.elementLocator(fixture.nativeElement);
   }
 
-  it("pas connecté : retient l'invitation pour y revenir après connexion ou inscription", async () => {
-    await open(null);
-    expect(store.setRedirectUrl).toHaveBeenCalledWith(URL);
+  describe('étant donné un visiteur pas connecté', () => {
+    it("doit retenir l'invitation pour y revenir après connexion ou inscription quand il ouvre le lien", async () => {
+      // quand
+      await open(null);
+
+      // alors
+      expect(store.setRedirectUrl).toHaveBeenCalledWith(URL);
+    });
   });
 
-  it("lien sans cabinet ou sans invitation : signalé comme incomplet", async () => {
-    const root = await open('paul@b.fr', { cabinet: 'c1', invitation: '' });
-    await expect.element(root.getByRole('alert')).toHaveTextContent("Ce lien d'invitation est incomplet. Utilisez le lien reçu par email.");
-  });
+  describe('étant donné un courtier connecté', () => {
+    it("doit signaler le lien comme incomplet quand il n'a pas de cabinet ou pas d'invitation", async () => {
+      // quand
+      const root = await open('paul@b.fr', { cabinet: 'c1', invitation: '' });
 
-  it("rejoindre : accepte l'invitation, recharge les droits puis ouvre l'espace", async () => {
-    const root = await open('paul@b.fr');
-    expect(store.setRedirectUrl).not.toHaveBeenCalled();
+      // alors
+      await expect.element(root.getByRole('alert')).toHaveTextContent("Ce lien d'invitation est incomplet. Utilisez le lien reçu par email.");
+    });
 
-    await root.getByRole('button', { name: 'Rejoindre le cabinet' }).click();
-    expect(invitations.accept).toHaveBeenCalledWith('c1', 'i1');
-    expect(auth.refreshToken).toHaveBeenCalled();
-    expect(navigateByUrl).toHaveBeenCalledWith('/espace');
-  });
+    it("doit accepter l'invitation, recharger les droits puis ouvrir l'espace quand il rejoint le cabinet", async () => {
+      // étant donné
+      const root = await open('paul@b.fr');
+      expect(store.setRedirectUrl).not.toHaveBeenCalled();
 
-  it("mauvais compte : propose d'en changer, puis revient sur cette invitation", async () => {
-    const root = await open('autre@b.fr');
-    invitations.accept.mockReturnValue(
-      throwError(() => ({ code: 'functions/permission-denied', message: 'Autre adresse.', details: { reason: 'wrong_email' } })),
-    );
-    await root.getByRole('button', { name: 'Rejoindre le cabinet' }).click();
-    await root.getByRole('button', { name: 'Changer de compte' }).click();
+      // quand
+      await root.getByRole('button', { name: 'Rejoindre le cabinet' }).click();
 
-    expect(store.setRedirectUrl).toHaveBeenCalledWith(URL);
-    expect(store.signOut).toHaveBeenCalled();
-    expect(navigateByUrl).not.toHaveBeenCalled();
+      // alors
+      expect(invitations.accept).toHaveBeenCalledWith('c1', 'i1');
+      expect(auth.refreshToken).toHaveBeenCalled();
+      expect(navigateByUrl).toHaveBeenCalledWith('/espace');
+    });
+
+    it("doit proposer de changer de compte, puis revenir sur cette invitation quand l'invitation vise une autre adresse", async () => {
+      // étant donné
+      const root = await open('autre@b.fr');
+      invitations.accept.mockReturnValue(
+        throwError(() => ({ code: 'functions/permission-denied', message: 'Autre adresse.', details: { reason: 'wrong_email' } })),
+      );
+
+      // quand
+      await root.getByRole('button', { name: 'Rejoindre le cabinet' }).click();
+      await root.getByRole('button', { name: 'Changer de compte' }).click();
+
+      // alors
+      expect(store.setRedirectUrl).toHaveBeenCalledWith(URL);
+      expect(store.signOut).toHaveBeenCalled();
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    });
   });
 });

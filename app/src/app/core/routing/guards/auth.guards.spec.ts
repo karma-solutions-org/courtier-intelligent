@@ -43,71 +43,132 @@ describe('Guards', () => {
   });
 
   describe('authGuard', () => {
-    it('laisse passer un utilisateur connecté', async () => {
+    it('doit laisser passer un utilisateur connecté', async () => {
+      // étant donné
       signInAs('courtier');
-      expect(await evaluate(authGuard)).toBe(true);
+
+      // quand
+      const result = await evaluate(authGuard);
+
+      // alors
+      expect(result).toBe(true);
     });
 
-    it('renvoie un visiteur vers la connexion', async () => {
+    it('doit renvoyer un visiteur vers la connexion', async () => {
+      // étant donné
       auth.signOutUser();
-      expect(await evaluate(authGuard)).toBe('/connexion');
+
+      // quand
+      const result = await evaluate(authGuard);
+
+      // alors
+      expect(result).toBe('/connexion');
     });
 
-    it("attend que Firebase ait donné l'état de connexion avant de décider", async () => {
+    it("doit attendre que Firebase ait donné l'état de connexion avant de décider", async () => {
+      // quand
       const decision = evaluate(authGuard);
       signInAs('courtier');
+
+      // alors
       expect(await decision).toBe(true);
     });
   });
 
   describe('guestGuard', () => {
-    it("renvoie un utilisateur déjà connecté vers son espace", async () => {
+    it("doit renvoyer un utilisateur déjà connecté vers son espace", async () => {
+      // étant donné
       signInAs('admin');
-      expect(await evaluate(guestGuard)).toBe('/espace');
+
+      // quand
+      const result = await evaluate(guestGuard);
+
+      // alors
+      expect(result).toBe('/espace');
     });
 
-    it('laisse un visiteur accéder aux pages de connexion', async () => {
+    it('doit laisser un visiteur accéder aux pages de connexion', async () => {
+      // étant donné
       auth.signOutUser();
-      expect(await evaluate(guestGuard)).toBe(true);
+
+      // quand
+      const result = await evaluate(guestGuard);
+
+      // alors
+      expect(result).toBe(true);
     });
   });
 
   describe('roleGuard', () => {
-    it("n'ouvre pas les paramètres du cabinet à un courtier", async () => {
+    it("doit refuser les paramètres du cabinet à un courtier", async () => {
+      // étant donné
       signInAs('courtier');
-      expect(await evaluate(roleGuard('admin'))).toBe('/espace');
+
+      // quand
+      const result = await evaluate(roleGuard('admin'));
+
+      // alors
+      expect(result).toBe('/espace');
     });
 
-    it("ouvre les paramètres du cabinet à l'admin", async () => {
+    it("doit ouvrir les paramètres du cabinet à l'admin", async () => {
+      // étant donné
       signInAs('admin');
-      expect(await evaluate(roleGuard('admin'))).toBe(true);
+
+      // quand
+      const result = await evaluate(roleGuard('admin'));
+
+      // alors
+      expect(result).toBe(true);
     });
 
-    it('laisse passer un rôle autorisé', async () => {
+    it('doit laisser passer un rôle autorisé', async () => {
+      // étant donné
       signInAs('courtier');
-      expect(await evaluate(roleGuard('admin', 'courtier'))).toBe(true);
+
+      // quand
+      const result = await evaluate(roleGuard('admin', 'courtier'));
+
+      // alors
+      expect(result).toBe(true);
     });
 
-    it("refuse un compte qui n'a pas encore de rôle", async () => {
+    it("doit refuser un compte qui n'a pas encore de rôle", async () => {
+      // étant donné
       signInAs(null);
-      expect(await evaluate(roleGuard('admin', 'courtier'))).toBe('/espace');
+
+      // quand
+      const result = await evaluate(roleGuard('admin', 'courtier'));
+
+      // alors
+      expect(result).toBe('/espace');
     });
   });
 
   describe('Un seul appareil', () => {
-    it("ouvre la session de l'appareil avant de laisser entrer un membre de cabinet", async () => {
+    it("doit ouvrir la session de l'appareil avant de laisser entrer un membre de cabinet", async () => {
+      // étant donné
       signInAs('courtier');
-      expect(await evaluate(authGuard)).toBe(true);
+
+      // quand
+      const result = await evaluate(authGuard);
+
+      // alors
+      expect(result).toBe(true);
       expect(session.open).toHaveBeenCalledOnce();
     });
 
-    it("refuse un autre appareil, le déconnecte et affiche l'écran « Appareil non autorisé »", async () => {
+    it("doit déconnecter un autre appareil et afficher l'écran « Appareil non autorisé » quand sa session est refusée", async () => {
+      // étant donné
       session.refuseWith = "Cet appareil n'est pas autorisé : votre compte est lié à un autre appareil.";
       session.refuseReason = 'device_not_authorized';
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+
+      // quand
       const decision = evaluate(authGuard);
       signInAs('courtier');
 
+      // alors
       // L'ouverture de session est refusée : l'appareil est déconnecté…
       expect(auth.signOut).toHaveBeenCalled();
       auth.signOutUser();
@@ -117,9 +178,15 @@ describe('Guards', () => {
       expect(navigate).toHaveBeenCalledWith('/appareil-non-autorise');
     });
 
-    it("n'ouvre pas de session pour un compte sans cabinet et l'envoie créer son cabinet", async () => {
+    it("doit envoyer un compte sans cabinet créer son cabinet, sans ouvrir de session", async () => {
+      // étant donné
       signInAs(null);
-      expect(await evaluate(authGuard)).toBe('/creer-mon-cabinet');
+
+      // quand
+      const result = await evaluate(authGuard);
+
+      // alors
+      expect(result).toBe('/creer-mon-cabinet');
       expect(session.open).not.toHaveBeenCalled();
     });
   });

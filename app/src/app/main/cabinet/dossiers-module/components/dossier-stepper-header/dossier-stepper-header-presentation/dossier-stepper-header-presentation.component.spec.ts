@@ -10,8 +10,11 @@ async function setup(current: number) {
 }
 
 describe('DossierStepperHeaderPresentationComponent', () => {
-  it('les cinq étapes, dans l’ordre', async () => {
+  it('doit afficher les cinq étapes, dans l’ordre', async () => {
+    // étant donné
     const steps = await setup(1);
+
+    // alors
     expect(steps.elements().map(step => step.querySelector('.label')?.textContent)).toEqual([
       'Client',
       'Produit',
@@ -21,8 +24,11 @@ describe('DossierStepperHeaderPresentationComponent', () => {
     ]);
   });
 
-  it('étapes passées cochées, étape courante signalée, suivantes numérotées', async () => {
+  it('doit cocher les étapes passées, signaler l’étape courante et numéroter les suivantes', async () => {
+    // étant donné
     const steps = await setup(3);
+
+    // alors
     const items = steps.elements();
     expect(items.map(step => step.querySelector('.bullet')?.textContent?.trim())).toEqual(['check', 'check', '3', '4', '5']);
     expect(items.map(step => step.classList.contains('done'))).toEqual([true, true, false, false, false]);

@@ -10,7 +10,8 @@ import { DossiersToProcessContainerComponent } from './dossiers-to-process-conta
 const dossier = (id: string, assureId: string) => ({ id, assureId, productId: 'auto', status: 'complet' }) as unknown as Dossier;
 
 describe('DossiersToProcessContainerComponent', () => {
-  it('liste complète des dossiers à traiter, noms résolus ; état et erreur du store', async () => {
+  it("doit transmettre la liste complète des dossiers à traiter avec les noms résolus, l'état et l'erreur du store", async () => {
+    // étant donné
     const store = {
       toProcess: signal([dossier('d1', 'a1'), dossier('d2', 'gone')]),
       assureById: signal(new Map([['a1', { id: 'a1', type: 'particulier', firstName: 'Léa', lastName: 'Martin' } as unknown as Assure]])),
@@ -25,6 +26,7 @@ describe('DossiersToProcessContainerComponent', () => {
     const view = fixture.debugElement.query(By.directive(DossiersToProcessPresentationComponent))
       .componentInstance as DossiersToProcessPresentationComponent;
 
+    // alors
     expect(view.rows().map(row => [row.dossier.id, row.assureName, row.productName])).toEqual([
       ['d1', 'Léa Martin', 'Auto'],
       ['d2', '—', 'Auto'],

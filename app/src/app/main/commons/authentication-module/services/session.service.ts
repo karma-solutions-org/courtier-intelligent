@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { Member, Session } from '@shared';
+import { Session } from '@shared';
 import { catchError, from, map, Observable, of, switchMap } from 'rxjs';
 import { BackendProvider } from '../../../../core/providers/backend.provider';
 import { DatabaseProvider } from '../../../../core/providers/database.provider';

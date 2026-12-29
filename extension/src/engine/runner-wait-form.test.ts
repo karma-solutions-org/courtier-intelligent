@@ -59,24 +59,35 @@ describe('FormRunner : apprentissage du chemin (waitForForm)', () => {
     return { updates, issues, discovered, reached };
   };
 
-  it('tableau de bord : rien n’est rempli, demandé ni signalé', async () => {
-    const result = await run(DASHBOARD, true);
-    expect((document.getElementById('immat') as HTMLInputElement).value).toBe('');
-    // Seul le passage du job en « analyse » au démarrage : aucun champ manquant, aucune étape.
-    expect(result.updates).toEqual([{ status: 'analyzing' }]);
-    expect(result.discovered).toEqual([]);
-    expect(result.issues).toEqual([]);
-    expect(result.reached).toBe(0);
+  describe('étant donné l’apprentissage du chemin en cours', () => {
+    it('doit ne rien remplir, demander ni signaler quand la page est le tableau de bord', async () => {
+      // quand
+      const result = await run(DASHBOARD, true);
+
+      // alors
+      expect((document.getElementById('immat') as HTMLInputElement).value).toBe('');
+      // Seul le passage du job en « analyse » au démarrage : aucun champ manquant, aucune étape.
+      expect(result.updates).toEqual([{ status: 'analyzing' }]);
+      expect(result.discovered).toEqual([]);
+      expect(result.issues).toEqual([]);
+      expect(result.reached).toBe(0);
+    });
+
+    it('doit remplir le formulaire de devis reconnu et enregistrer le chemin', async () => {
+      // quand
+      const result = await run(QUOTE_FORM, true);
+
+      // alors
+      expect((document.getElementById('nom') as HTMLInputElement).value).toBe('Dupont');
+      expect(result.reached).toBe(1);
+    });
   });
 
-  it('formulaire de devis reconnu : il est rempli et le chemin est enregistré', async () => {
-    const result = await run(QUOTE_FORM, true);
-    expect((document.getElementById('nom') as HTMLInputElement).value).toBe('Dupont');
-    expect(result.reached).toBe(1);
-  });
-
-  it('hors apprentissage, le comportement ne change pas', async () => {
+  it('doit garder le même comportement hors apprentissage', async () => {
+    // quand
     const result = await run(DASHBOARD, false);
+
+    // alors
     expect(result.updates.length).toBeGreaterThan(0);
   });
 });

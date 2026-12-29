@@ -37,14 +37,19 @@ async function setup(inputs: Record<string, unknown> = {}) {
 }
 
 describe('DossiersPresentationComponent', () => {
-  it('lien de création de dossier', async () => {
+  it('doit proposer le lien de création de dossier', async () => {
+    // étant donné
     const { root } = await setup();
+
+    // alors
     await expect.element(root.getByRole('link', { name: /Nouveau dossier/ })).toHaveAttribute('href', '/espace/dossiers/nouveau');
   });
 
-  it('une ligne par dossier : lien vers la fiche, et « Reprendre » pour un brouillon', async () => {
+  it('doit afficher une ligne par dossier, avec le lien vers la fiche, et « Reprendre » pour un brouillon', async () => {
+    // étant donné
     const { root } = await setup({ rows: [row('d1', 'AUTO-0001', 'complet'), row('d2', 'AUTO-0002', 'brouillon')] });
 
+    // alors
     await expect.element(root.getByRole('link', { name: 'AUTO-0001' })).toHaveAttribute('href', '/espace/dossiers/d1');
     await expect.element(root.getByRole('link', { name: 'AUTO-0002' })).toHaveAttribute('href', '/espace/dossiers/d2');
     const resume = root.getByRole('link', { name: 'Reprendre' });
@@ -53,68 +58,115 @@ describe('DossiersPresentationComponent', () => {
     await expect.element(root.getByText('Léa Martin').first()).toBeVisible();
   });
 
-  it('chargement, liste vide, ou aucun résultat pour ces filtres', async () => {
+  it('doit afficher le chargement tant que la liste n’est pas chargée', async () => {
+    // étant donné
     const loading = await setup({ loaded: false });
+
+    // alors
     await expect.element(loading.root.getByText('Chargement des dossiers…')).toBeVisible();
+  });
 
-    TestBed.resetTestingModule();
+  it('doit indiquer une liste vide quand il n’y a encore aucun dossier', async () => {
+    // étant donné
     const empty = await setup({ filter: { ...DEFAULT_FILTER, mine: false } });
-    await expect.element(empty.root.getByText(/Aucun dossier pour le moment/)).toBeVisible();
 
-    TestBed.resetTestingModule();
+    // alors
+    await expect.element(empty.root.getByText(/Aucun dossier pour le moment/)).toBeVisible();
+  });
+
+  it('doit indiquer qu’aucun dossier ne correspond quand des filtres sont posés', async () => {
+    // étant donné
     const filtered = await setup({ filter: { ...DEFAULT_FILTER, query: 'dupont' } });
+
+    // alors
     await expect.element(filtered.root.getByText('Aucun dossier ne correspond à ces filtres.')).toBeVisible();
   });
 
-  describe('filtres', () => {
-    it('recherche : chaque saisie est transmise, Échap la vide', async () => {
-      const { root, changes } = await setup();
-      const search = root.getByRole('searchbox', { name: 'Rechercher' });
-      await search.fill('AUTO-12');
-      expect(changes.at(-1)).toEqual({ query: 'AUTO-12' });
+  it('doit transmettre chaque saisie de la recherche, et la vider quand le courtier appuie sur Échap', async () => {
+    // étant donné
+    const { root, changes } = await setup();
+    const search = root.getByRole('searchbox', { name: 'Rechercher' });
 
-      await search.click();
-      await search.element().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-      expect(changes.at(-1)).toEqual({ query: '' });
-    });
+    // quand
+    await search.fill('AUTO-12');
 
-    it('« Mes dossiers » et le statut', async () => {
-      const { root, changes } = await setup();
-      await root.getByRole('switch', { name: 'Mes dossiers' }).click();
-      expect(changes.at(-1)).toEqual({ mine: false });
+    // alors
+    expect(changes.at(-1)).toEqual({ query: 'AUTO-12' });
 
-      await root.getByRole('combobox', { name: 'Statut' }).click();
-      await page.getByRole('option', { name: 'Complet' }).click();
-      expect(changes.at(-1)).toEqual({ status: 'complet' });
-    });
+    // quand
+    await search.click();
+    await search.element().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 
-    it('« Mes dossiers » actif : le choix du courtier est désactivé', async () => {
-      const { root } = await setup({ filter: { ...DEFAULT_FILTER, mine: true } });
-      await expect.element(root.getByRole('combobox', { name: 'Courtier' })).toHaveAttribute('aria-disabled', 'true');
-    });
-
-    it('« Réinitialiser les filtres » seulement hors filtre par défaut', async () => {
-      const byDefault = await setup();
-      await expect.element(byDefault.root.getByRole('button', { name: 'Réinitialiser les filtres' })).not.toBeInTheDocument();
-
-      TestBed.resetTestingModule();
-      const changed = await setup({ filter: { ...DEFAULT_FILTER, productId: 'auto' } });
-      await changed.root.getByRole('button', { name: 'Réinitialiser les filtres' }).click();
-      expect(changed.resets()).toBe(1);
-    });
+    // alors
+    expect(changes.at(-1)).toEqual({ query: '' });
   });
 
-  it('recherche avancée en cours ou indisponible : signalée', async () => {
-    const searching = await setup({ searching: true });
-    await expect.element(searching.root.getByText('Recherche…')).toBeVisible();
+  it('doit transmettre « Mes dossiers » et le statut quand le courtier les change', async () => {
+    // étant donné
+    const { root, changes } = await setup();
 
-    TestBed.resetTestingModule();
+    // quand
+    await root.getByRole('switch', { name: 'Mes dossiers' }).click();
+
+    // alors
+    expect(changes.at(-1)).toEqual({ mine: false });
+
+    // quand
+    await root.getByRole('combobox', { name: 'Statut' }).click();
+    await page.getByRole('option', { name: 'Complet' }).click();
+
+    // alors
+    expect(changes.at(-1)).toEqual({ status: 'complet' });
+  });
+
+  it('doit désactiver le choix du courtier quand « Mes dossiers » est actif', async () => {
+    // étant donné
+    const { root } = await setup({ filter: { ...DEFAULT_FILTER, mine: true } });
+
+    // alors
+    await expect.element(root.getByRole('combobox', { name: 'Courtier' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('doit ne pas proposer « Réinitialiser les filtres » avec le filtre par défaut', async () => {
+    // étant donné
+    const byDefault = await setup();
+
+    // alors
+    await expect.element(byDefault.root.getByRole('button', { name: 'Réinitialiser les filtres' })).not.toBeInTheDocument();
+  });
+
+  it('doit demander la réinitialisation quand le courtier clique « Réinitialiser les filtres » hors filtre par défaut', async () => {
+    // étant donné
+    const changed = await setup({ filter: { ...DEFAULT_FILTER, productId: 'auto' } });
+
+    // quand
+    await changed.root.getByRole('button', { name: 'Réinitialiser les filtres' }).click();
+
+    // alors
+    expect(changed.resets()).toBe(1);
+  });
+
+  it('doit signaler une recherche avancée en cours', async () => {
+    // étant donné
+    const searching = await setup({ searching: true });
+
+    // alors
+    await expect.element(searching.root.getByText('Recherche…')).toBeVisible();
+  });
+
+  it('doit signaler une recherche avancée indisponible', async () => {
+    // étant donné
     const down = await setup({ searchUnavailable: true });
+
+    // alors
     await expect.element(down.root.getByText(/Recherche avancée indisponible/)).toBeVisible();
   });
 
-  it("d'autres dossiers à charger : l'indique en bas de liste", async () => {
+  it("doit l'indiquer en bas de liste quand d'autres dossiers restent à charger", async () => {
+    // étant donné
     const { root } = await setup({ rows: [row('d1', 'AUTO-0001', 'complet')], hasMore: true });
+
+    // alors
     await expect.element(root.getByText('Chargement de la suite…')).toBeInTheDocument();
   });
 });

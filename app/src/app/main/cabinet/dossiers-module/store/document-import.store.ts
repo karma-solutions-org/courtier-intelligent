@@ -8,7 +8,6 @@ import {
   DossierDocument,
   DossierDocumentType,
   dossierDocumentsFolder,
-  isAnalyzableDocumentType,
   OcrField,
   safeDocumentFileName,
 } from '@shared';
@@ -18,7 +17,7 @@ import { AuthStore } from '../../../commons/authentication-module/store/auth.sto
 import { DOCUMENT_IMPORT_STRUCTURE } from '../components/document-import/document-import.structure';
 import { DocumentImportBusy, OcrProposal, PickedDocumentFile, PickedDocumentType } from '../models/document-import.model';
 import { DocumentsService } from '../services/documents.service';
-import { defaultOcrSelection, mergeOcrFields, selectedOcrAnswers, willAnalyze } from '../util/documents.utils';
+import { defaultOcrSelection, fieldsOfDossier, mergeOcrFields, selectedOcrAnswers, willAnalyze, withSamePersonBirthDate } from '../util/documents.utils';
 import { DossierStore } from './dossier.store';
 
 interface DocumentImportState {
@@ -69,15 +68,31 @@ export const DocumentImportStore = signalStore(
   withMethods((store, service = inject(DocumentsService), dossierStore = inject(DossierStore)) => {
     let nextFileId = 0;
     const removeFile = (id: number) => patchState(store, { files: store.files().filter((picked) => picked.id !== id) });
-    const propose = (documentId: string, fields: OcrField[]) =>
+    /** Propose les valeurs lues qui répondent à une question de CE dossier (les autres feraient refuser l'enregistrement). */
+    const propose = (documentId: string | null, read: OcrField[]) => {
+      const fields = fieldsOfDossier(withSamePersonBirthDate(read, dossierStore.answers()), dossierStore.frozenSchema());
       patchState(store, { proposal: { documentId, fields }, selection: defaultOcrSelection(fields) });
+    };
+
+    /** Les valeurs à confirmer ont été vues : appliquées ou écartées, elles ne sont plus montrées. */
+    const settleReadToConfirm = () => {
+      if (store.proposal()?.documentId === null) dossierStore.clearReadToConfirm();
+    };
 
     return {
       setType: (type: PickedDocumentType) => patchState(store, { type }),
       setFileType: (id: number, type: PickedDocumentType) =>
         patchState(store, { files: store.files().map((picked) => (picked.id === id ? { ...picked, type } : picked)) }),
       removeFile,
-      dismissProposal: () => patchState(store, { proposal: null }),
+      dismissProposal: () => {
+        settleReadToConfirm();
+        patchState(store, { proposal: null });
+      },
+      /** Valeurs incertaines lues dans les pièces du client : montrées à l'ouverture des documents, décochées. */
+      _proposeReadToConfirm: () => {
+        const fields = dossierStore.toConfirm();
+        if (fields.length) propose(null, fields);
+      },
       toggle: (path: CanonicalPath, checked: boolean) => patchState(store, { selection: { ...store.selection(), [path]: checked } }),
 
       /** Ajoute les fichiers choisis à la liste ; les fichiers refusés (format, taille) sont écartés avec un message. */
@@ -192,6 +207,7 @@ export const DocumentImportStore = signalStore(
           dossierStore.edit(path as CanonicalPath, value);
         }
         dossierStore.saveNow({ event: true });
+        settleReadToConfirm();
         patchState(store, { proposal: null, message: TEXT.applied });
       },
 
@@ -233,6 +249,9 @@ export const DocumentImportStore = signalStore(
     };
   }),
   withHooks({
-    onInit: (store) => store._listenDocuments(store._key),
+    onInit: (store) => {
+      store._listenDocuments(store._key);
+      store._proposeReadToConfirm();
+    },
   }),
 );

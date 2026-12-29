@@ -33,39 +33,60 @@ async function setup(inputs: Record<string, unknown>) {
 }
 
 describe('ComparisonTabPresentationComponent', () => {
-  it('chargement, puis message quand il n’y a encore aucune offre', async () => {
+  it('doit afficher le chargement, sans tableau, tant que le comparatif n’est pas chargé', async () => {
+    // étant donné
     const loading = await setup({ loaded: false });
+
+    // alors
     expect(loading.text()).toContain(COMPARISON_STRUCTURE.loading);
     expect(loading.el.querySelector('app-comparison-table')).toBeNull();
+  });
 
-    TestBed.resetTestingModule();
+  it('doit afficher un message quand il n’y a encore aucune offre', async () => {
+    // étant donné
     const empty = await setup({ columns: [] });
+
+    // alors
     expect(empty.text()).toContain(COMPARISON_STRUCTURE.empty);
   });
 
-  it("une erreur est affichée seule (ni chargement, ni message « aucune offre »)", async () => {
+  it("doit afficher une erreur seule (ni chargement, ni message « aucune offre »)", async () => {
+    // étant donné
     const { el, text } = await setup({ loaded: false, error: 'Comparatif indisponible.' });
+
+    // alors
     expect(el.querySelector('[role="alert"]')?.textContent).toBe('Comparatif indisponible.');
     expect(text()).not.toContain(COMPARISON_STRUCTURE.loading);
     expect(text()).not.toContain(COMPARISON_STRUCTURE.empty);
   });
 
-  it('score indicatif expliqué ; sans couverture souhaitée, prévient que ni écarts ni score ne sont calculés', async () => {
+  it('doit expliquer le score indicatif quand une couverture est souhaitée', async () => {
+    // étant donné
     const withNeed = await setup({ columns: [COLUMN], need: { mandatoryGuarantees: [], niceToHave: [] } as unknown as NeedAnalysis });
-    expect(withNeed.text()).toContain(COMPARISON_STRUCTURE.indicativeScore);
 
-    TestBed.resetTestingModule();
+    // alors
+    expect(withNeed.text()).toContain(COMPARISON_STRUCTURE.indicativeScore);
+  });
+
+  it('doit prévenir que ni écarts ni score ne sont calculés quand aucune couverture n’est souhaitée', async () => {
+    // étant donné
     const without = await setup({ columns: [COLUMN], need: null });
+
+    // alors
     expect(without.text()).toContain(COMPARISON_STRUCTURE.noNeed);
   });
 
-  it('liste les offres à refaire et les tarifs à vérifier, absents du comparatif', async () => {
+  it('doit lister les offres à refaire et les tarifs à vérifier, absents du comparatif', async () => {
+    // étant donné
     const { text } = await setup({ columns: [COLUMN], staleNames: ['Beta', 'Gamma'], toReviewNames: ['Delta'] });
+
+    // alors
     expect(text()).toContain('Offres à refaire (informations du dossier modifiées depuis le tarif) : Beta, Gamma.');
     expect(text()).toContain('Tarifs à vérifier, absents du comparatif : Delta.');
   });
 
-  it("offre retenue : assureur, justification et offre figée au moment du choix", async () => {
+  it("doit afficher l'assureur retenu, la justification et l'offre figée au moment du choix", async () => {
+    // étant donné
     const decision = {
       insurerId: 'alpha',
       justification: 'Meilleures garanties',
@@ -73,22 +94,33 @@ describe('ComparisonTabPresentationComponent', () => {
     } as unknown as Dossier['decision'];
     const { el, text } = await setup({ columns: [COLUMN], decision, insurerNames: new Map([['alpha', 'Alpha Assurances']]) });
 
+    // alors
     expect(text()).toContain('Offre retenue : Alpha Assurances');
     expect(text()).toContain('Meilleures garanties');
     expect(text()).toMatch(/Offre retenue \(figée au moment du choix\) : 600 € \/ an · devis D-9 · score 70/);
     expect(el.querySelector('button.reopen')).toBeNull();
   });
 
-  it('« Revenir au comparatif » seulement si autorisé, et émet reopen', async () => {
+  it('doit émettre reopen quand le courtier clique « Revenir au comparatif », proposé seulement si autorisé', async () => {
+    // étant donné
     const decision = { insurerId: 'alpha', justification: 'Prix' } as unknown as Dossier['decision'];
     const { el, events } = await setup({ columns: [COLUMN], decision, canReopen: true });
+
+    // quand
     el.querySelector<HTMLButtonElement>('button.reopen')!.click();
+
+    // alors
     expect(events).toEqual(['reopen']);
   });
 
-  it('transmet le choix fait dans le tableau', async () => {
+  it('doit transmettre le choix quand le courtier choisit une offre dans le tableau', async () => {
+    // étant donné
     const { el, events } = await setup({ columns: [COLUMN], canDecide: true });
+
+    // quand
     el.querySelector<HTMLButtonElement>('app-comparison-table button')!.click();
+
+    // alors
     expect(events).toEqual(['choose:alpha']);
   });
 });

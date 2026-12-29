@@ -21,7 +21,8 @@ describe('adapterFor', () => {
     [{ origin: 'https://evilzephir.fr' }, 'generic'],
     [{ origin: 'pas une url' }, 'generic'],
     [{}, 'generic'],
-  ])('%o → %s', (job, id) => {
+  ])('doit donner pour %o l’adaptateur %s', (job, id) => {
+    // alors
     expect(adapterFor(job).id).toBe(id);
   });
 });
@@ -37,19 +38,24 @@ describe('registre des extranets', () => {
   const real = EXTRANETS.filter(extranet => !isLocalDemo(extranet.insurerId));
   const demos = EXTRANETS.filter(extranet => isLocalDemo(extranet.insurerId));
 
-  it.each(real.map(extranet => [extranet.insurerId]))('%s : adaptateur, fixture et test de parcours', insurerId => {
+  it.each(real.map(extranet => [extranet.insurerId]))('doit avoir pour %s un adaptateur, une fixture et un test de parcours', insurerId => {
+    // alors
     for (const file of ['adapter.ts', 'fixture.ts', 'journey.test.ts']) {
       expect(existsSync(join(root, insurerId, file)), `${insurerId}/${file} manquant`).toBe(true);
     }
   });
 
-  it('un assureur n’est enregistré qu’une fois, avec au moins un domaine', () => {
+  it('doit enregistrer un assureur une seule fois, avec au moins un domaine', () => {
+    // étant donné
     const ids = EXTRANETS.map(extranet => extranet.insurerId);
+
+    // alors
     expect(new Set(ids).size).toBe(ids.length);
     for (const extranet of real) expect(extranet.hosts.length).toBeGreaterThan(0);
   });
 
-  it('une démo locale reprend l’adaptateur d’un vrai extranet, sans domaine', () => {
+  it('doit faire reprendre à une démo locale l’adaptateur d’un vrai extranet, sans domaine', () => {
+    // alors
     for (const demo of demos) {
       expect(demo.hosts, demo.insurerId).toEqual([]);
       expect(real.some(extranet => extranet.adapter === demo.adapter), demo.insurerId).toBe(true);
@@ -58,18 +64,27 @@ describe('registre des extranets', () => {
 });
 
 describe('findAddRowButton : générique', () => {
-  it('texte simple suivi d’une icône ⊕ : clique l’icône', () => {
+  it('doit cliquer l’icône quand un texte simple est suivi d’une icône ⊕', () => {
+    // étant donné
     document.body.innerHTML = `<div><span>Ajouter un sinistre</span><fa-icon><svg></svg></fa-icon></div><button>Suivant</button>`;
+
+    // alors
     expect(genericAdapter.findAddRowButton(document, 'claims')?.tagName.toLowerCase()).toBe('fa-icon');
   });
 
-  it('préfère un vrai bouton', () => {
+  it('doit préférer un vrai bouton', () => {
+    // étant donné
     document.body.innerHTML = '<button><span>+ Ajouter un sinistre</span></button>';
+
+    // alors
     expect(genericAdapter.findAddRowButton(document, 'claims')?.tagName).toBe('BUTTON');
   });
 
-  it('rien sans bouton d’ajout', () => {
+  it('doit ne rien trouver sans bouton d’ajout', () => {
+    // étant donné
     document.body.innerHTML = '<button>Suivant</button><p>1 sinistre(s) corporel responsable(s)</p>';
+
+    // alors
     expect(genericAdapter.findAddRowButton(document, 'claims')).toBeNull();
   });
 });

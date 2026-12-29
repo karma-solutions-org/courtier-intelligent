@@ -346,6 +346,19 @@ h3 {
     padding: 0 16px;
   }
 
+  /* Le logo et les deux boutons tiennent sur la largeur d'un téléphone (360 px) sans défilement horizontal. */
+  .topbar-actions {
+    gap: 4px;
+
+    mat-icon {
+      display: none;
+    }
+
+    a {
+      padding-inline: 12px;
+    }
+  }
+
   .hero h1 {
     font-size: 32px;
   }

@@ -67,8 +67,11 @@ async function setup(inputs: Partial<Record<'decidedInsurerId' | 'canDecide' | '
 }
 
 describe('ComparisonTablePresentationComponent', () => {
-  it('une colonne par assureur, le meilleur score mis en avant', async () => {
+  it('doit afficher une colonne par assureur et mettre en avant le meilleur score', async () => {
+    // étant donné
     const { el } = await setup();
+
+    // alors
     const headers = Array.from(el.querySelectorAll('thead th.insurer'));
     expect(headers.map(th => th.querySelector('.insurer-name')?.textContent)).toEqual(['Alpha', 'Beta', 'Gamma']);
     expect(headers[0].classList).toContain('best');
@@ -76,23 +79,32 @@ describe('ComparisonTablePresentationComponent', () => {
     expect(el.querySelectorAll('.best-flag')).toHaveLength(1);
   });
 
-  it('score sur 100 coloré par niveau, « — » sans score', async () => {
+  it('doit afficher le score sur 100 coloré par niveau, et « — » sans score', async () => {
+    // étant donné
     const { el, cells } = await setup();
+
+    // alors
     expect(cells('Score')).toEqual(['82/ 100', '40/ 100', '—']);
     const gauges = el.querySelectorAll('.gauge');
     expect(gauges[0].className).toContain('gauge--high');
     expect(gauges[1].className).toContain('gauge--low');
   });
 
-  it('primes et franchise générale en euros, « — » si inconnues', async () => {
+  it('doit afficher les primes et la franchise générale en euros, et « — » si elles sont inconnues', async () => {
+    // étant donné
     const { cells } = await setup();
+
+    // alors
     expect(cells('Prime annuelle')).toEqual([money(612.5), money(480), '—'].map(v => v.replace(/\s+/g, ' ')));
     expect(cells('Prime mensuelle')).toEqual([money(52), '—', '—'].map(v => v.replace(/\s+/g, ' ')));
     expect(cells('Franchise générale')).toEqual([money(300), '—', '—'].map(v => v.replace(/\s+/g, ' ')));
   });
 
-  it('couverture de chaque garantie, avec plafond et franchise (celle de l’offre prime)', async () => {
+  it('doit afficher la couverture de chaque garantie, avec plafond et franchise (celle de l’offre prime)', async () => {
+    // étant donné
     const { cells } = await setup();
+
+    // alors
     expect(cells('Responsabilité civile')).toEqual(['check_circleIncluse', 'check_circleIncluse', 'cancelAbsente']);
     const vol = cells('Vol');
     expect(vol[0]).toContain('Incluse avec plafond');
@@ -101,8 +113,11 @@ describe('ComparisonTablePresentationComponent', () => {
     expect(vol[1]).toContain('Absente');
   });
 
-  it('signale les garanties indispensables et souhaitées du besoin', async () => {
+  it('doit signaler les garanties indispensables et souhaitées du besoin', async () => {
+    // étant donné
     const { el } = await setup();
+
+    // alors
     const tag = (label: string) =>
       Array.from(el.querySelectorAll('tbody th')).find(th => th.textContent?.trim().startsWith(label))?.querySelector('.tag');
     expect(tag('Vol')?.textContent).toBe('indispensable');
@@ -110,30 +125,45 @@ describe('ComparisonTablePresentationComponent', () => {
     expect(tag('Responsabilité civile')).toBeNull();
   });
 
-  it('écarts avec la demande, « Aucun écart » sinon', async () => {
+  it('doit afficher les écarts avec la demande, et « Aucun écart » sinon', async () => {
+    // étant donné
     const { cells } = await setup();
+
+    // alors
     const gaps = cells('Écarts avec la demande');
     expect(gaps[0]).toBe('Aucun écart');
     expect(gaps[1]).toContain('Garantie indispensable absente : Vol');
   });
 
-  it('sans droit de décider : aucun bouton de choix', async () => {
+  it('doit ne afficher aucun bouton de choix sans le droit de décider', async () => {
+    // étant donné
     const { el } = await setup();
+
+    // alors
     expect(el.querySelectorAll('button')).toHaveLength(0);
   });
 
-  it("choix d'une offre : renvoie la colonne ; l'offre retenue est marquée", async () => {
+  it("doit marquer l'offre retenue, et renvoyer la colonne quand le courtier choisit une offre", async () => {
+    // étant donné
     const { el, chosen } = await setup({ canDecide: true, decidedInsurerId: 'beta' });
+
+    // alors
     const buttons = Array.from(el.querySelectorAll('button'));
     expect(buttons.map(b => b.textContent?.trim())).toEqual(['Choisir cette offre', 'Offre retenue', 'Choisir cette offre']);
     expect(el.querySelectorAll('thead th.chosen')).toHaveLength(1);
 
+    // quand
     buttons[0].click();
+
+    // alors
     expect(chosen).toEqual([ALPHA]);
   });
 
-  it('pendant un enregistrement : boutons désactivés', async () => {
+  it('doit désactiver les boutons pendant un enregistrement', async () => {
+    // étant donné
     const { el } = await setup({ canDecide: true, busy: true });
+
+    // alors
     expect(Array.from(el.querySelectorAll('button')).every(b => b.disabled)).toBe(true);
   });
 });

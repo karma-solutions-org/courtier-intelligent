@@ -1,12 +1,18 @@
 name: Set up Playwright
 description: Install Playwright's Chromium, restored from cache when this Playwright version already ran.
 
+inputs:
+  working-directory:
+    description: Directory whose node_modules holds Playwright.
+    default: '.'
+
 runs:
   using: composite
   steps:
     - name: Read Playwright version
       id: version
       shell: bash
+      working-directory: ${{ inputs.working-directory }}
       run: echo "version=$(node -p "require('./node_modules/playwright/package.json').version")" >> "$GITHUB_OUTPUT"
 
     - name: Cache Playwright browsers
@@ -19,10 +25,12 @@ runs:
     - name: Install Playwright browsers
       if: steps.cache.outputs.cache-hit != 'true'
       shell: bash
+      working-directory: ${{ inputs.working-directory }}
       run: npx playwright install --with-deps chromium
 
     # The cache holds the browser only, not the system packages it links against.
     - name: Install Playwright system dependencies
       if: steps.cache.outputs.cache-hit == 'true'
       shell: bash
+      working-directory: ${{ inputs.working-directory }}
       run: npx playwright install-deps chromium

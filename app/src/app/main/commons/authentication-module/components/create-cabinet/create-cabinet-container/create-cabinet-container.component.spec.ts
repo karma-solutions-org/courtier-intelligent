@@ -21,28 +21,45 @@ describe('CreateCabinetContainerComponent', () => {
     return page.elementLocator(fixture.nativeElement);
   }
 
-  it("email pas vérifié : attend le clic sur le lien, et permet de le renvoyer", async () => {
-    const root = await open(false);
-    expect(store.resetStatus).toHaveBeenCalled();
-    expect(store.watchEmailVerification).toHaveBeenCalled();
-    await expect.element(root.getByText('lea@b.fr')).toBeVisible();
+  describe('étant donné un email pas vérifié', () => {
+    it('doit attendre le clic sur le lien, et le renvoyer quand le courtier le demande', async () => {
+      // étant donné
+      const root = await open(false);
+      expect(store.resetStatus).toHaveBeenCalled();
+      expect(store.watchEmailVerification).toHaveBeenCalled();
+      await expect.element(root.getByText('lea@b.fr')).toBeVisible();
 
-    await root.getByRole('button', { name: 'Renvoyer le lien' }).click();
-    expect(store.resendEmailVerification).toHaveBeenCalled();
+      // quand
+      await root.getByRole('button', { name: 'Renvoyer le lien' }).click();
+
+      // alors
+      expect(store.resendEmailVerification).toHaveBeenCalled();
+    });
   });
 
-  it("email vérifié : crée le cabinet avec le nom saisi à l'inscription", async () => {
-    const root = await open(true);
-    expect(store.watchEmailVerification).not.toHaveBeenCalled();
-    await expect.element(root.getByRole('textbox', { name: /^Nom du cabinet/ })).toHaveValue('Cabinet Martin');
+  describe('étant donné un email vérifié', () => {
+    it("doit créer le cabinet avec le nom saisi à l'inscription quand le courtier valide", async () => {
+      // étant donné
+      const root = await open(true);
+      expect(store.watchEmailVerification).not.toHaveBeenCalled();
+      await expect.element(root.getByRole('textbox', { name: /^Nom du cabinet/ })).toHaveValue('Cabinet Martin');
 
-    await root.getByRole('button', { name: 'Créer mon cabinet' }).click();
-    expect(store.createCabinet).toHaveBeenCalledWith('Cabinet Martin');
-  });
+      // quand
+      await root.getByRole('button', { name: 'Créer mon cabinet' }).click();
 
-  it('se déconnecter', async () => {
-    const root = await open(true);
-    await root.getByRole('button', { name: 'Se déconnecter' }).click();
-    expect(store.signOut).toHaveBeenCalled();
+      // alors
+      expect(store.createCabinet).toHaveBeenCalledWith('Cabinet Martin');
+    });
+
+    it('doit déconnecter le courtier quand il se déconnecte', async () => {
+      // étant donné
+      const root = await open(true);
+
+      // quand
+      await root.getByRole('button', { name: 'Se déconnecter' }).click();
+
+      // alors
+      expect(store.signOut).toHaveBeenCalled();
+    });
   });
 });

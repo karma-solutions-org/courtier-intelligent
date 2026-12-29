@@ -34,11 +34,14 @@ describe('AssuresService', () => {
   });
 
   describe('lectures', () => {
-    it('liste les clients du cabinet par nom, sans ceux de la corbeille', async () => {
+    it('doit lister les clients du cabinet par nom, sans ceux de la corbeille', async () => {
+      // étant donné
       database.givenDocuments(ASSURES, [{ id: 'a1' }, { id: 'a2', deletedAt: at(1) }]);
 
+      // quand
       const assures = await firstValueFrom(service.watchAssures('c1'));
 
+      // alors
       expect(assures.map((a) => a.id)).toEqual(['a1']);
       expect(database.calls[0]).toEqual({ method: 'watchCollection', path: ASSURES, query: { orderBy: [{ field: 'lastName', direction: 'asc' }] } });
     });
@@ -46,36 +49,53 @@ describe('AssuresService', () => {
     it.each([
       ['name', { field: 'lastName', direction: 'asc' }],
       ['recent', { field: 'createdAt', direction: 'desc' }],
-    ] as const)('lit une tranche triée (%s) et signale qu’il en reste quand elle est pleine', async (sort, orderBy) => {
+    ] as const)('doit lire une tranche triée (%s) et signaler qu’il en reste quand elle est pleine', async (sort, orderBy) => {
+      // étant donné
       database.givenDocuments(ASSURES, [{ id: 'a1' }, { id: 'a2', deletedAt: at(1) }]);
 
+      // quand
       const page = await firstValueFrom(service.watchAssuresPage('c1', 2, sort));
 
+      // alors
       expect(database.calls[0].query).toEqual({ orderBy: [orderBy], limit: 2 });
       expect(page).toEqual({ assures: [{ id: 'a1' }], hasMore: true });
     });
 
-    it('une tranche incomplète signale la fin de la liste', async () => {
+    it('doit signaler la fin de la liste quand la tranche est incomplète', async () => {
+      // étant donné
       database.givenDocuments(ASSURES, [{ id: 'a1' }]);
 
-      expect((await firstValueFrom(service.watchAssuresPage('c1', 20, 'name'))).hasMore).toBe(false);
+      // quand
+      const page = await firstValueFrom(service.watchAssuresPage('c1', 20, 'name'));
+
+      // alors
+      expect(page.hasMore).toBe(false);
     });
 
-    it('rend les clients trouvés dans l’ordre demandé, sans ceux de la corbeille', async () => {
+    it('doit rendre les clients trouvés dans l’ordre demandé, sans ceux de la corbeille', async () => {
+      // étant donné
       database.givenDocuments(ASSURES, [{ id: 'a1' }, { id: 'a2', deletedAt: at(1) }, { id: 'a3' }]);
 
+      // quand
       const assures = await firstValueFrom(service.watchAssuresByIds('c1', ['a3', 'a2', 'a1']));
 
+      // alors
       expect(assures.map((a) => a.id)).toEqual(['a3', 'a1']);
     });
 
-    it('lit une fiche client', async () => {
+    it('doit lire une fiche client', async () => {
+      // étant donné
       database.givenDocument(`${ASSURES}/a1`, { id: 'a1', lastName: 'Dupont' });
 
-      expect((await firstValueFrom(service.watchAssure('c1', 'a1')))?.lastName).toBe('Dupont');
+      // quand
+      const assure = await firstValueFrom(service.watchAssure('c1', 'a1'));
+
+      // alors
+      expect(assure?.lastName).toBe('Dupont');
     });
 
-    it("liste les dossiers du client, du plus récent au plus ancien, sans la corbeille", async () => {
+    it('doit lister les dossiers du client, du plus récent au plus ancien, sans la corbeille', async () => {
+      // étant donné
       database.givenDocuments(DOSSIERS, [
         { id: 'd1', createdAt: at(1) },
         { id: 'd2', createdAt: at(3) },
@@ -83,18 +103,23 @@ describe('AssuresService', () => {
         { id: 'd4' },
       ]);
 
+      // quand
       const dossiers = await firstValueFrom(service.watchDossiersOf('c1', 'a1'));
 
+      // alors
       expect(dossiers.map((d) => d.id)).toEqual(['d2', 'd1', 'd4']);
       expect(database.calls[0].query).toEqual({ filters: [{ field: 'assureId', operator: '==', value: 'a1' }] });
     });
 
-    it('liste les dossiers de plusieurs clients par lots de 30, sans la corbeille', async () => {
+    it('doit lister les dossiers de plusieurs clients par lots de 30, sans la corbeille', async () => {
+      // étant donné
       database.givenDocuments(DOSSIERS, [{ id: 'd1' }, { id: 'd2', deletedAt: at(1) }]);
       const ids = Array.from({ length: 31 }, (_, i) => `a${i}`);
 
+      // quand
       const dossiers = await firstValueFrom(service.watchDossiersOfAssures('c1', [...ids, 'a0']));
 
+      // alors
       // Le faux fournisseur ignore les filtres : chaque lot renvoie toute la collection.
       expect(dossiers.map((d) => d.id)).toEqual(['d1', 'd1']);
       expect(database.calls.map((call) => call.query)).toEqual([
@@ -103,40 +128,53 @@ describe('AssuresService', () => {
       ]);
     });
 
-    it('sans client, ne lit aucun dossier', async () => {
-      expect(await firstValueFrom(service.watchDossiersOfAssures('c1', []))).toEqual([]);
+    it('doit ne lire aucun dossier quand il n’y a aucun client', async () => {
+      // quand
+      const dossiers = await firstValueFrom(service.watchDossiersOfAssures('c1', []));
+
+      // alors
+      expect(dossiers).toEqual([]);
       expect(database.calls).toEqual([]);
     });
 
-    it('liste les pièces du client, de la plus récente à la plus ancienne', async () => {
+    it('doit lister les pièces du client, de la plus récente à la plus ancienne', async () => {
+      // étant donné
       database.givenDocuments(`${ASSURES}/a1/ci_documents`, [
         { id: 'p1', createdAt: at(1) },
         { id: 'p2', createdAt: at(2) },
         { id: 'p3' },
       ]);
 
+      // quand
       const documents = await firstValueFrom(service.watchDocuments('c1', 'a1'));
 
+      // alors
       expect(documents.map((d) => d.id)).toEqual(['p2', 'p1', 'p3']);
     });
   });
 
   describe('pièces', () => {
-    it('dépose la pièce et lit son URL dans Storage', async () => {
+    it('doit déposer la pièce et lire son URL dans Storage', async () => {
+      // quand
       await firstValueFrom(service.uploadImport('imports/u1/cin.pdf', new Blob(['x'])));
       await firstValueFrom(service.downloadUrl('imports/u1/cin.pdf'));
 
+      // alors
       expect(storage.calls.map((c) => c.method)).toEqual(['upload', 'getUrl']);
     });
 
-    it("fait lire, reconnaître puis ranger la pièce par les functions", async () => {
+    it('doit faire lire, reconnaître puis ranger la pièce par les functions', async () => {
+      // étant donné
       const values = { lastName: 'Dupont' };
+
+      // quand
       await firstValueFrom(service.readPiece('cin', 'imports/u1/cin.pdf'));
       await firstValueFrom(service.recognizePiece('imports/u1/cin.pdf'));
       await firstValueFrom(
         service.attachPiece({ assureId: 'a1', type: 'cin', storagePath: 'imports/u1/cin.pdf', fileName: 'cin.pdf', values }),
       );
 
+      // alors
       expect(backend.calls).toEqual([
         { name: 'assures-lirePiece', data: { type: 'cin', storagePath: 'imports/u1/cin.pdf' } },
         { name: 'assures-reconnaitrePiece', data: { storagePath: 'imports/u1/cin.pdf' } },
@@ -149,18 +187,26 @@ describe('AssuresService', () => {
   });
 
   describe('recherche et doublons', () => {
-    it('cherche dans tout le portefeuille et rend les identifiants trouvés', async () => {
+    it('doit chercher dans tout le portefeuille et rendre les identifiants trouvés', async () => {
+      // étant donné
       backend.givenResponse('recherche-clients', { ids: ['a2', 'a1'] });
 
-      expect(await firstValueFrom(service.search('dupont'))).toEqual(['a2', 'a1']);
+      // quand
+      const ids = await firstValueFrom(service.search('dupont'));
+
+      // alors
+      expect(ids).toEqual(['a2', 'a1']);
       expect(backend.calls[0].data).toEqual({ q: 'dupont', size: 50 });
     });
 
-    it("vérifie les doublons sans envoyer les champs vides", async () => {
+    it('doit vérifier les doublons sans envoyer les champs vides', async () => {
+      // étant donné
       backend.givenResponse('assures-verifierDoublon', { duplicates: [{ id: 'a1', reasons: ['email'], deleted: false }] });
 
+      // quand
       const duplicates = await firstValueFrom(service.verifyDuplicates({ lastName: 'Dupont', email: '  ', siret: '' }));
 
+      // alors
       expect(duplicates).toEqual([{ id: 'a1', reasons: ['email'], deleted: false }]);
       expect(backend.calls[0].data).toEqual({ lastName: 'Dupont' });
     });
@@ -169,23 +215,35 @@ describe('AssuresService', () => {
   describe('écritures', () => {
     const fiche = { type: 'particulier', firstName: 'Jean', lastName: 'Dupont' } as AssureData;
 
-    it("crée le client et rend son identifiant", async () => {
+    it('doit créer le client et rendre son identifiant', async () => {
+      // étant donné
       backend.givenResponse('assures-creer', { id: 'a9' });
 
-      expect(await firstValueFrom(service.create(fiche))).toBe('a9');
+      // quand
+      const id = await firstValueFrom(service.create(fiche));
+
+      // alors
+      expect(id).toBe('a9');
       expect(backend.calls[0]).toEqual({ name: 'assures-creer', data: fiche });
     });
 
-    it('modifie la fiche via la function de modification', async () => {
+    it('doit modifier la fiche via la function de modification', async () => {
+      // étant donné
       backend.givenResponse('assures-modifier', { id: 'a1' });
 
-      expect(await firstValueFrom(service.update('a1', fiche))).toBeUndefined();
+      // quand
+      const result = await firstValueFrom(service.update('a1', fiche));
+
+      // alors
+      expect(result).toBeUndefined();
       expect(backend.calls[0]).toEqual({ name: 'assures-modifier', data: { id: 'a1', fiche } });
     });
 
-    it('met le client à la corbeille', async () => {
+    it('doit mettre le client à la corbeille', async () => {
+      // quand
       await firstValueFrom(service.remove('a1'));
 
+      // alors
       expect(backend.calls[0]).toEqual({ name: 'corbeille-supprimer', data: { kind: 'assure', id: 'a1' } });
     });
   });

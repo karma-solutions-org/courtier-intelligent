@@ -4,6 +4,7 @@ import { resolveWithAi } from './ai-fallback';
 import { analyzeForm, FormAnalysis, isAuthPage } from './analyzer';
 import { applyLayout, FormLayout, readLayoutWithAi } from './layout-ai';
 import { detectResultPage, extractFromDom, hasPremium, hasResultHeading, parseAmounts, visibleText } from './capture';
+import { applyDerivedAnswers } from './derived-answers';
 import type { FillResult } from './filler';
 import { asCanonicalPath, ExtraQuestion, isCompatible, Mapping, mapExtraPaths, mapFields } from './mapping';
 import { toDiscoveredFields, toRequiredPaths, toSightedFields } from './memory';
@@ -357,7 +358,7 @@ export class FormRunner {
     let mappings = mapExtraPaths(analysis.fields, mapFields(analysis.fields), this.extraQuestions);
     const remembered = await this.memory.map(analysis, mappings, this.allowedPaths);
     const memory = remembered.memory;
-    mappings = remembered.mappings;
+    mappings = applyDerivedAnswers(analysis.fields, remembered.mappings, this.job.quoteData);
     if (!this.aiTried.has(analysis.fingerprint)) {
       this.aiTried.add(analysis.fingerprint);
       const resolved = await resolveWithAi(analysis.fields, this.applyManual(mappings), this.allowedPaths, this.askAi);
@@ -367,7 +368,8 @@ export class FormRunner {
     } else {
       mappings = mappings.map(m => this.aiResults.get(m.fieldKey) ?? m);
     }
-    this.mappings = this.applyManual(mappings);
+    // Une seconde fois : l'IA et le serveur ont pu relier un champ à une question trop générale ou encore sans réponse.
+    this.mappings = applyDerivedAnswers(analysis.fields, this.applyManual(mappings), this.job.quoteData);
     const mappedCount = this.mappings.filter(m => m.status === 'mapped' && m.canonicalPath !== null).length;
     // Même constat, avec la question remplie dans chaque champ : le serveur apprend ce que demande l'extranet.
     if (analysis.fields.length) this.ports.fieldsSeen?.(toSightedFields(analysis.fields, this.job.quoteData, this.mappings));

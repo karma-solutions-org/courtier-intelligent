@@ -16,59 +16,72 @@ const isoDate = (days: number) => new Date(Date.now() + days * 86_400_000).toISO
 
 describe('Bornes des réponses du questionnaire', () => {
   describe('nombres', () => {
-    it('accepte un bonus-malus entre 0,50 et 3,50', () => {
+    it('doit accepter un bonus-malus entre 0,50 et 3,50', () => {
+      // alors
       expect(validateAnswer(BONUS_MALUS, { value: 0.5, knowledge: 'KNOWN' })).toBeNull();
       expect(validateAnswer(BONUS_MALUS, { value: 1, knowledge: 'KNOWN' })).toBeNull();
       expect(validateAnswer(BONUS_MALUS, { value: 3.5, knowledge: 'KNOWN' })).toBeNull();
     });
 
-    it('refuse un bonus-malus hors barème', () => {
+    it('doit refuser un bonus-malus hors barème', () => {
+      // alors
       expect(validateAnswer(BONUS_MALUS, { value: 10, knowledge: 'KNOWN' })).toBe('« Champ » : 3,5 maximum.');
       expect(validateAnswer(BONUS_MALUS, { value: 0.3, knowledge: 'KNOWN' })).toBe('« Champ » : 0,5 minimum.');
     });
 
-    it('refuse un nombre de sinistres négatif ou décimal', () => {
+    it('doit refuser un nombre de sinistres négatif ou décimal', () => {
+      // alors
       expect(validateAnswer(CLAIMS, { value: -2, knowledge: 'KNOWN' })).toBe('« Champ » : 0 minimum.');
       expect(validateAnswer(CLAIMS, { value: 1.5, knowledge: 'KNOWN' })).toBe('« Champ » : nombre entier attendu.');
       expect(validateAnswer(CLAIMS, { value: 0, knowledge: 'KNOWN' })).toBeNull();
     });
 
-    it("ne contrôle pas « le client ne sait pas » ni « à vérifier »", () => {
+    it("doit ne pas contrôler « le client ne sait pas » ni « à vérifier »", () => {
+      // alors
       expect(validateAnswer(CLAIMS, { value: null, knowledge: 'DECLARED_UNKNOWN' })).toBeNull();
       expect(validateAnswer(CLAIMS, { value: null, knowledge: 'UNKNOWN' })).toBeNull();
     });
 
-    it('applique aussi les bornes à un nombre simple', () => {
+    it('doit appliquer aussi les bornes à un nombre simple', () => {
+      // alors
       expect(validateAnswer(FISCAL_POWER, 0)).toBe('« Champ » : 1 minimum.');
       expect(validateAnswer(FISCAL_POWER, 7)).toBeNull();
     });
   });
 
   describe('dates', () => {
-    it("accepte un permis obtenu aujourd'hui, refuse un permis futur", () => {
+    it("doit accepter un permis obtenu aujourd'hui et refuser un permis futur", () => {
+      // alors
       expect(validateAnswer(LICENSE_DATE, isoDate(0))).toBeNull();
       expect(validateAnswer(LICENSE_DATE, isoDate(3))).toBe('« Champ » : la date ne peut pas être dans le futur.');
     });
 
-    it('refuse une date avant 1900', () => {
+    it('doit refuser une date avant 1900', () => {
+      // alors
       expect(validateAnswer(LICENSE_DATE, '1850-01-01')).toBe('« Champ » : date trop ancienne.');
     });
 
-    it("accepte une échéance de contrat à venir", () => {
+    it("doit accepter une échéance de contrat à venir", () => {
+      // alors
       expect(validateAnswer(CONTRACT_END, isoDate(200))).toBeNull();
     });
 
-    it('applique la règle aux dates des sinistres détaillés', () => {
+    it('doit appliquer la règle aux dates des sinistres détaillés', () => {
+      // alors
       expect(validateAnswer(CLAIM_DATE, isoDate(30))).toBe('« Champ » : la date ne peut pas être dans le futur.');
     });
 
-    it("tolère la date du jour quel que soit le fuseau (serveur en UTC)", () => {
+    it("doit tolérer la date du jour quel que soit le fuseau (serveur en UTC)", () => {
+      // étant donné
       const lateEveningUtc = Date.parse('2026-06-10T23:30:00Z');
+
+      // alors
       expect(latestPastDate(lateEveningUtc)).toBe('2026-06-11');
     });
   });
 
-  it('ne signale rien sur un champ vide ni sur un champ sans bornes', () => {
+  it('doit ne rien signaler sur un champ vide ni sur un champ sans bornes', () => {
+    // alors
     expect(answerConstraintError(CLAIMS, null)).toBeNull();
     expect(answerConstraintError(LICENSE_DATE, '')).toBeNull();
     expect(answerConstraintError(question('vehicle.brand', 'text'), 'Peugeot')).toBeNull();

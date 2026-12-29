@@ -29,26 +29,35 @@ describe('ManualOfferDialogPresentationComponent', () => {
 
   const save = (root: ReturnType<typeof open>) => root.getByRole('button', { name: 'Enregistrer l’offre' }).click();
 
-  it("affiche l'assureur et une ligne par garantie du référentiel", async () => {
+  it("doit afficher l'assureur et une ligne par garantie du référentiel", async () => {
+    // étant donné
     const root = open();
 
+    // alors
     await expect.element(root.getByRole('heading', { name: 'Saisir l’offre · Allianz' })).toBeVisible();
     await expect.element(root.getByRole('checkbox', { name: 'Responsabilité civile' })).toBeVisible();
     await expect.element(root.getByRole('checkbox', { name: 'Vol' })).toBeVisible();
   });
 
-  it("sans prime : l'offre n'est pas enregistrée et le problème est affiché (saisie conservée)", async () => {
+  it("doit ne pas enregistrer l'offre, et doit afficher le problème en gardant la saisie, quand le courtier enregistre sans prime", async () => {
+    // étant donné
     const root = open();
+
+    // quand
     await root.getByRole('textbox', { name: 'Numéro de devis' }).fill('D-42');
     await save(root);
 
+    // alors
     expect(close).not.toHaveBeenCalled();
     await expect.element(root.getByRole('alert')).toHaveTextContent('Renseignez la prime annuelle ou la prime mensuelle.');
     await expect.element(root.getByRole('textbox', { name: 'Numéro de devis' })).toHaveValue('D-42');
   });
 
-  it("enregistre l'offre : seules les garanties renseignées, exclusions une par ligne, franchise générale", async () => {
+  it("doit enregistrer l'offre avec seulement les garanties renseignées, les exclusions une par ligne et la franchise générale", async () => {
+    // étant donné
     const root = open();
+
+    // quand
     await root.getByRole('textbox', { name: 'Numéro de devis' }).fill('  D-42  ');
     await root.getByRole('spinbutton', { name: 'Prime annuelle (€)' }).fill('612.5');
     await root.getByRole('spinbutton', { name: 'Franchise générale (€)' }).fill('300');
@@ -57,6 +66,7 @@ describe('ManualOfferDialogPresentationComponent', () => {
     await root.getByRole('textbox', { name: 'Exclusions (une par ligne)' }).fill('Conduite sans permis\n\n  Courses  ');
     await save(root);
 
+    // alors
     expect(close).toHaveBeenCalledWith({
       offer: {
         quoteNumber: 'D-42',
@@ -70,19 +80,24 @@ describe('ManualOfferDialogPresentationComponent', () => {
     });
   });
 
-  it('une garantie non cochée mais avec un montant est enregistrée comme non incluse', async () => {
+  it('doit enregistrer comme non incluse une garantie non cochée mais avec un montant', async () => {
+    // étant donné
     const root = open();
+
+    // quand
     await root.getByRole('spinbutton', { name: 'Prime mensuelle (€)' }).fill('49');
     await root.getByRole('spinbutton', { name: 'Vol : Franchise (€)' }).fill('500');
     await save(root);
 
+    // alors
     const { offer } = close.mock.calls[0][0];
     expect(offer.quoteNumber).toBeNull();
     expect(offer.deductibles).toEqual({});
     expect(offer.guarantees).toEqual([{ code: 'VOL', label: 'Vol', included: false, limit: null, deductible: 500 }]);
   });
 
-  it('correction : le formulaire part de l’offre déjà enregistrée et signale le devis déjà joint', async () => {
+  it('doit partir de l’offre déjà enregistrée et signaler le devis déjà joint quand le courtier corrige une offre', async () => {
+    // étant donné
     const root = open({
       quoteNumber: 'D-1',
       premiumAnnual: 700,
@@ -93,12 +108,16 @@ describe('ManualOfferDialogPresentationComponent', () => {
       documentId: 'doc-1',
     });
 
+    // alors
     await expect.element(root.getByRole('textbox', { name: 'Numéro de devis' })).toHaveValue('D-1');
     await expect.element(root.getByRole('spinbutton', { name: 'Prime annuelle (€)' })).toHaveValue(700);
     await expect.element(root.getByRole('checkbox', { name: 'Vol' })).toBeChecked();
     await expect.element(root.getByText(/Un devis est déjà joint/)).toBeVisible();
 
+    // quand
     await save(root);
+
+    // alors
     expect(close).toHaveBeenCalledWith({
       offer: {
         quoteNumber: 'D-1',
@@ -112,7 +131,7 @@ describe('ManualOfferDialogPresentationComponent', () => {
     });
   });
 
-  describe('devis joint', () => {
+  describe("étant donné un devis à joindre à l'offre", () => {
     const input = (root: ReturnType<typeof open>) => root.element().querySelector<HTMLInputElement>('input[type="file"]')!;
     const pick = (root: ReturnType<typeof open>, file: File) => {
       const transfer = new DataTransfer();
@@ -122,24 +141,40 @@ describe('ManualOfferDialogPresentationComponent', () => {
       el.dispatchEvent(new Event('change'));
     };
 
-    it('accepte un PDF et le renvoie avec l’offre', async () => {
+    it('doit accepter un PDF et le renvoyer avec l’offre quand le courtier enregistre', async () => {
+      // étant donné
       const root = open();
       const pdf = new File(['%PDF'], 'devis.pdf', { type: 'application/pdf' });
+
+      // quand
       pick(root, pdf);
+
+      // alors
       await expect.element(root.getByText('devis.pdf')).toBeVisible();
 
+      // quand
       await root.getByRole('spinbutton', { name: 'Prime annuelle (€)' }).fill('500');
       await save(root);
+
+      // alors
       expect(close.mock.calls[0][0].file).toBe(pdf);
     });
 
-    it('refuse un autre type de fichier ou un fichier de plus de 10 Mo', async () => {
+    it('doit refuser un autre type de fichier ou un fichier de plus de 10 Mo', async () => {
+      // étant donné
       const root = open();
+
+      // quand
       pick(root, new File(['x'], 'devis.docx', { type: 'application/msword' }));
+
+      // alors
       await expect.element(root.getByRole('alert')).toHaveTextContent('Fichier refusé : PDF, JPG ou PNG de 10 Mo maximum.');
 
+      // quand
       const big = new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'gros.pdf', { type: 'application/pdf' });
       pick(root, big);
+
+      // alors
       await expect.element(root.getByRole('alert')).toHaveTextContent('Fichier refusé : PDF, JPG ou PNG de 10 Mo maximum.');
       await expect.element(root.getByText('gros.pdf')).not.toBeInTheDocument();
     });

@@ -24,24 +24,33 @@ describe('SigninContainerComponent', () => {
     return page.elementLocator(fixture.nativeElement);
   }
 
-  it("repart d'un état propre et transmet les identifiants au store", async () => {
+  it("doit repartir d'un état propre et transmettre les identifiants au store quand le courtier se connecte", async () => {
+    // étant donné
     const root = await open();
     expect(store.resetStatus).toHaveBeenCalled();
 
+    // quand
     await root.getByRole('textbox', { name: 'Email' }).fill('lea@b.fr');
     await root.getByLabelText('Mot de passe', { exact: true }).fill('secret123');
     await root.getByRole('button', { name: 'Se connecter' }).click();
 
+    // alors
     expect(store.signIn).toHaveBeenCalledWith({ email: 'lea@b.fr', password: 'secret123' });
   });
 
-  it('affiche le message laissé par une déconnexion automatique', async () => {
+  it('doit afficher le message laissé par une déconnexion automatique', async () => {
+    // étant donné
     const root = await open('Votre session a été fermée.');
+
+    // alors
     await expect.element(root.getByRole('status')).toHaveTextContent('Votre session a été fermée.');
   });
 
-  it("propose le mot de passe oublié et l'inscription", async () => {
+  it("doit proposer le mot de passe oublié et l'inscription", async () => {
+    // étant donné
     const root = await open();
+
+    // alors
     await expect.element(root.getByRole('link', { name: /oublié/i })).toHaveAttribute('href', '/mot-de-passe-oublie');
     await expect.element(root.getByRole('link', { name: /compte/i })).toHaveAttribute('href', '/inscription');
   });

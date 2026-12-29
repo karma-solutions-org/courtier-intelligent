@@ -202,7 +202,7 @@ export function toSightedFields(fields: FormField[], quoteData?: CanonicalData, 
   const values = clientValues(quoteData);
   // Question remplie dans chaque champ : le serveur en apprend ce que demande l'extranet (learnInsurerQuestions).
   const paths = new Map(
-    mappings.filter(m => m.status === 'mapped' && m.canonicalPath !== null && isCanonicalPath(m.canonicalPath)).map(m => [m.fieldKey, m.canonicalPath as string]),
+    mappings.filter(m => m.status === 'mapped' && m.derived === undefined && m.canonicalPath !== null && isCanonicalPath(m.canonicalPath)).map(m => [m.fieldKey, m.canonicalPath as string]),
   );
   return fields
     .slice(0, SIGHTING_MAX_FIELDS)
@@ -256,7 +256,8 @@ export function misreadOptions(options: { value: string; label: string }[], name
 export function toRequiredPaths(fields: FormField[], mappings: Mapping[]): string[] {
   const requiredKeys = new Set(fields.filter(field => field.required).map(field => field.key));
   const paths = mappings
-    .filter(m => requiredKeys.has(m.fieldKey) && m.status === 'mapped' && m.canonicalPath !== null)
+    // Une réponse déduite ne rend pas obligatoire la question dont elle se déduit.
+    .filter(m => requiredKeys.has(m.fieldKey) && m.status === 'mapped' && m.canonicalPath !== null && m.derived === undefined)
     .map(m => m.canonicalPath as string);
   return [...new Set(paths)];
 }
@@ -270,7 +271,8 @@ export function toMemoryFields(fields: FormField[], mappings: Mapping[]): FormMe
   const byKey = new Map(mappings.map(mapping => [mapping.fieldKey, mapping]));
   return fields.flatMap(field => {
     const mapping = byKey.get(field.key);
-    if (mapping?.status !== 'mapped' || mapping.canonicalPath === null) return [];
+    // Réponse déduite : le champ n'est pas la question du chemin, il ne s'apprend pas comme tel.
+    if (mapping?.status !== 'mapped' || mapping.canonicalPath === null || mapping.derived !== undefined) return [];
     return [
       {
         fieldKey: field.key,

@@ -146,54 +146,90 @@ describe('DossierDetailContainerComponent', () => {
     return { fixture, view };
   }
 
-  it('sélectionne le dossier de la route, sans enregistrement à la frappe', async () => {
+  it('doit sélectionner le dossier de la route, sans enregistrement à la frappe, et suivre la route quand elle change', async () => {
+    // étant donné
     const { fixture } = await setup();
+
+    // alors
     expect(store.select).toHaveBeenCalledWith('d1');
     expect(store.setAutosave).toHaveBeenCalledWith(false);
     expect(store.clearMessages).toHaveBeenCalled();
 
+    // quand
     fixture.componentRef.setInput('id', 'd2');
     await fixture.whenStable();
+
+    // alors
     expect(store.select).toHaveBeenLastCalledWith('d2');
   });
 
-  it("s'ouvre sur l'étape du dossier, qui suit son avancement ; le courtier peut en revenir", async () => {
+  it("doit s'ouvrir sur l'étape du dossier, laisser le courtier en changer, puis suivre l'avancement du dossier", async () => {
+    // étant donné
     const { fixture, view } = await setup();
+
+    // alors
     expect(view.currentStage()).toBe('pricing');
     expect(view.selected()).toBe('pricing');
 
+    // quand
     view.selectedChanged.emit('history');
     await fixture.whenStable();
+
+    // alors
     expect(view.selected()).toBe('history');
 
+    // quand
     store.dossier.set({ ...store.dossier()!, status: 'comparaison' } as Dossier);
     await fixture.whenStable();
+
+    // alors
     expect(view.selected()).toBe('comparison');
   });
 
-  it("retour à l'espace du client (liste des clients à défaut)", async () => {
+  it("doit ramener à l'espace du client, et à la liste des clients quand le dossier n'est plus là", async () => {
+    // étant donné
     const { fixture, view } = await setup();
+
+    // alors
     expect(view.backUrl()).toBe('/espace/clients/a1');
+
+    // quand
     store.dossier.set(null);
     await fixture.whenStable();
+
+    // alors
     expect(view.backUrl()).toBe('/espace/clients');
   });
 
-  it('champs manquants nommés par leur libellé', async () => {
+  it('doit nommer les champs manquants par leur libellé', async () => {
+    // étant donné
     const { view } = await setup();
+
+    // alors
     expect(view.missingLabels()).toBe('Marque, Champ sans libellé');
   });
 
-  it("suppression réservée à l'administrateur", async () => {
+  it("doit ne pas proposer la suppression à un courtier qui n'est pas administrateur", async () => {
+    // étant donné
     const courtier = await setup('courtier');
+
+    // alors
     expect(courtier.view.isAdmin()).toBe(false);
-    TestBed.resetTestingModule();
+  });
+
+  it("doit proposer la suppression à l'administrateur", async () => {
+    // étant donné
     const admin = await setup('admin');
+
+    // alors
     expect(admin.view.isAdmin()).toBe(true);
   });
 
-  it('actions transmises au store', async () => {
+  it('doit transmettre au store les actions de la vue', async () => {
+    // étant donné
     const { view } = await setup();
+
+    // quand
     view.assignRequested.emit('u2');
     view.answerChanged.emit({ path: 'vehicle.brand' as CanonicalPath, value: 'Peugeot' });
     view.answerVerified.emit('vehicle.brand' as CanonicalPath);
@@ -201,6 +237,8 @@ describe('DossierDetailContainerComponent', () => {
     view.needSaved.emit({ mandatoryGuarantees: [] });
     view.needValidated.emit();
     view.loadMoreEvents.emit();
+
+    // alors
     expect(store.assign).toHaveBeenCalledWith('u2');
     expect(store.edit).toHaveBeenCalledWith('vehicle.brand', 'Peugeot');
     expect(store.confirmVerified).toHaveBeenCalledWith('vehicle.brand');
@@ -210,84 +248,129 @@ describe('DossierDetailContainerComponent', () => {
     expect(store.loadMoreEvents).toHaveBeenCalled();
   });
 
-  describe('classement sans suite', () => {
-    it('motif saisi : dossier classé', async () => {
-      const { fixture, view } = await setup('courtier', 'Client injoignable');
-      view.closeRequested.emit({ id: 'd1', reference: 'AUTO-0042' });
-      await fixture.whenStable();
-      expect(dialog.open).toHaveBeenCalledWith(SansSuiteDialogPresentationComponent, { data: { reference: 'AUTO-0042' } });
-      expect(store.classerSansSuite).toHaveBeenCalledWith({ dossierId: 'd1', motif: 'Client injoignable' });
-    });
+  it('doit classer le dossier quand le courtier le classe sans suite avec un motif', async () => {
+    // étant donné
+    const { fixture, view } = await setup('courtier', 'Client injoignable');
 
-    it('boîte fermée sans motif : rien ne change', async () => {
-      const { fixture, view } = await setup('courtier', undefined);
-      view.closeRequested.emit({ id: 'd1', reference: 'AUTO-0042' });
-      await fixture.whenStable();
-      expect(store.classerSansSuite).not.toHaveBeenCalled();
-    });
+    // quand
+    view.closeRequested.emit({ id: 'd1', reference: 'AUTO-0042' });
+    await fixture.whenStable();
+
+    // alors
+    expect(dialog.open).toHaveBeenCalledWith(SansSuiteDialogPresentationComponent, { data: { reference: 'AUTO-0042' } });
+    expect(store.classerSansSuite).toHaveBeenCalledWith({ dossierId: 'd1', motif: 'Client injoignable' });
   });
 
-  describe('corbeille', () => {
-    it("réussie : retour à l'espace du client mémorisé à la demande", async () => {
+  it('doit ne rien changer quand la boîte de classement sans suite est fermée sans motif', async () => {
+    // étant donné
+    const { fixture, view } = await setup('courtier', undefined);
+
+    // quand
+    view.closeRequested.emit({ id: 'd1', reference: 'AUTO-0042' });
+    await fixture.whenStable();
+
+    // alors
+    expect(store.classerSansSuite).not.toHaveBeenCalled();
+  });
+
+  describe("étant donné l'administrateur qui met le dossier à la corbeille", () => {
+    it("doit revenir à l'espace du client, mémorisé à la demande, quand la mise à la corbeille réussit", async () => {
+      // étant donné
       const { fixture, view } = await setup('admin');
+
+      // quand
       view.confirmingDeleteChanged.emit(true);
       view.removeRequested.emit('d1');
+
+      // alors
       expect(store.remove).toHaveBeenCalledWith('d1');
 
+      // quand
       store.removeStatus.set('pending');
       await fixture.whenStable();
+
+      // alors
       expect(view.deleting()).toBe(true);
 
+      // quand
       // Le dossier disparaît du store : le retour se fait quand même vers son client.
       store.dossier.set(null);
       store.removeStatus.set('done');
       await fixture.whenStable();
+
+      // alors
       expect(navigateByUrl).toHaveBeenCalledWith('/espace/clients/a1');
       expect(store.resetRemoveStatus).toHaveBeenCalled();
     });
 
-    it('en échec : la confirmation se referme', async () => {
+    it('doit refermer la confirmation quand la mise à la corbeille échoue', async () => {
+      // étant donné
       const { fixture, view } = await setup('admin');
+
+      // quand
       view.confirmingDeleteChanged.emit(true);
       await fixture.whenStable();
+
+      // alors
       expect(view.confirmingDelete()).toBe(true);
 
+      // quand
       store.removeStatus.set('failed');
       await fixture.whenStable();
+
+      // alors
       expect(view.confirmingDelete()).toBe(false);
       expect(navigateByUrl).not.toHaveBeenCalled();
     });
   });
 
-  it('messages du store affichés une fois', async () => {
+  it('doit afficher une fois les messages du store', async () => {
+    // étant donné
     const { fixture } = await setup();
+
+    // quand
     store.notice.set({ text: 'Dossier classé sans suite.', duration: 5000 });
     store.successMessage.set('Modifications enregistrées.');
     await fixture.whenStable();
+
+    // alors
     expect(snackBar.open).toHaveBeenCalledWith('Dossier classé sans suite.', undefined, { duration: 5000 });
     expect(snackBar.open).toHaveBeenCalledWith('Modifications enregistrées.', undefined, { duration: 3000 });
     expect(store.clearNotice).toHaveBeenCalled();
     expect(store.clearSuccess).toHaveBeenCalled();
   });
 
-  describe('modifications non enregistrées', () => {
-    it('la sortie de route est retenue', async () => {
-      const { fixture } = await setup();
-      expect(fixture.componentInstance.hasUnsavedChanges()).toBe(false);
-      store.hasPendingEdits.set(true);
-      expect(fixture.componentInstance.hasUnsavedChanges()).toBe(true);
-    });
+  it('doit retenir la sortie de route quand des modifications ne sont pas enregistrées', async () => {
+    // étant donné
+    const { fixture } = await setup();
 
-    it("fermer l'onglet est retenu pendant une saisie ou un enregistrement", async () => {
-      await setup();
-      const quiet = new Event('beforeunload', { cancelable: true });
-      window.dispatchEvent(quiet);
-      expect(quiet.defaultPrevented).toBe(false);
+    // alors
+    expect(fixture.componentInstance.hasUnsavedChanges()).toBe(false);
 
-      store.saveStatus.set('saving');
-      const saving = new Event('beforeunload', { cancelable: true });
-      window.dispatchEvent(saving);
-      expect(saving.defaultPrevented).toBe(true);
-    });
+    // quand
+    store.hasPendingEdits.set(true);
+
+    // alors
+    expect(fixture.componentInstance.hasUnsavedChanges()).toBe(true);
+  });
+
+  it("doit retenir la fermeture de l'onglet pendant une saisie ou un enregistrement", async () => {
+    // étant donné
+    await setup();
+
+    // quand
+    const quiet = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(quiet);
+
+    // alors
+    expect(quiet.defaultPrevented).toBe(false);
+
+    // quand
+    store.saveStatus.set('saving');
+    const saving = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(saving);
+
+    // alors
+    expect(saving.defaultPrevented).toBe(true);
   });
 });

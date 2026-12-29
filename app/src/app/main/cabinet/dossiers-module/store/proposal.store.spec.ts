@@ -44,54 +44,76 @@ describe('ProposalStore', () => {
   });
 
   describe('offre retenue', () => {
-    it('aucune tant que le dossier n’a pas de décision', () => {
+    it('doit n’en avoir aucune tant que le dossier n’a pas de décision', () => {
+      // alors
       expect(store.chosenOffer()).toBeNull();
       expect(store.chosenOfferStale()).toBe(false);
     });
 
-    it("à défaut de copie figée, l'offre actuelle de l'assureur retenu", () => {
+    it("doit rendre l'offre actuelle de l'assureur retenu à défaut de copie figée", () => {
+      // étant donné
       decided();
 
+      // alors
       expect(store.chosenOffer()).toEqual(offer('alpha'));
     });
 
-    it('la copie de la décision prime sur l’offre vivante, celle de la proposition sur celle de la décision', () => {
+    it('doit préférer la copie de la décision à l’offre vivante', () => {
+      // étant donné
       decided({ decision: { insurerId: 'alpha', offerSnapshot: snapshot('alpha', 300) } } as unknown as Partial<Dossier>);
-      expect(store.chosenOffer()).toEqual(snapshot('alpha', 300));
 
+      // alors
+      expect(store.chosenOffer()).toEqual(snapshot('alpha', 300));
+    });
+
+    it('doit préférer la copie de la proposition à celle de la décision', () => {
+      // étant donné
       decided({
         decision: { insurerId: 'alpha', offerSnapshot: snapshot('alpha', 300) },
         proposal: { offerSnapshot: snapshot('alpha', 280) },
       } as unknown as Partial<Dossier>);
+
+      // alors
       expect(store.chosenOffer()).toEqual(snapshot('alpha', 280));
     });
 
-    it("ignore une copie d'un autre assureur (choix changé depuis)", () => {
+    it("doit ignorer une copie d'un autre assureur (choix changé depuis)", () => {
+      // étant donné
       decided({ decision: { insurerId: 'beta', offerSnapshot: snapshot('alpha', 300) } } as unknown as Partial<Dossier>);
 
+      // alors
       expect(store.chosenOffer()).toEqual(offer('beta'));
     });
 
-    it("signale quand l'offre retenue est à refaire", () => {
+    it("doit signaler l'offre retenue à refaire quand elle devient périmée", () => {
+      // étant donné
       decided();
+
+      // quand
       offers$.next([offer('alpha', { stale: true })]);
 
+      // alors
       expect(store.chosenOfferStale()).toBe(true);
     });
   });
 
   describe('écoute des offres', () => {
-    it('suit les offres du dossier sélectionné', () => {
+    it('doit suivre les offres du dossier sélectionné', () => {
+      // alors
       expect(pricing.watchOffers).toHaveBeenCalledWith('c1', 'd1');
       expect(store.offers()).toHaveLength(2);
       expect(store.loaded()).toBe(true);
     });
 
-    it("une écoute refusée affiche l'erreur", () => {
+    it("doit afficher l'erreur quand l'écoute est refusée", () => {
+      // étant donné
       pricing.watchOffers.mockReturnValueOnce(throwError(() => ({ code: 'unavailable', message: 'Failed to get document.' })));
+
+      // quand
       dossierStore.selectedId.set('d2');
       TestBed.tick();
 
+      // alors
       expect(store.offers()).toEqual([]);
       expect(store.error()).toContain('Connexion au serveur impossible');
       expect(store.loaded()).toBe(true);
@@ -99,45 +121,63 @@ describe('ProposalStore', () => {
   });
 
   describe('envoi et réponse', () => {
-    it("envoie la proposition et confirme", () => {
+    it("doit envoyer la proposition et confirmer", () => {
+      // quand
       store.send({ to: 'client@test.fr', message: 'Bonjour' });
 
+      // alors
       expect(service.send).toHaveBeenCalledExactlyOnceWith('d1', 'client@test.fr', 'Bonjour');
       expect(store.successMessage()).toBe(PROPOSAL_STRUCTURE.sentMessage);
       expect(store.busy()).toBe(false);
     });
 
-    it("enregistre la réponse de l'assuré", () => {
+    it("doit enregistrer la réponse de l'assuré", () => {
+      // quand
       store.recordAnswer({ result: 'souscrit', contractNumber: 'C-1' });
 
+      // alors
       expect(service.recordAnswer).toHaveBeenCalledExactlyOnceWith('d1', { result: 'souscrit', contractNumber: 'C-1' });
       expect(store.successMessage()).toBe(PROPOSAL_STRUCTURE.answerSaved);
     });
 
-    it('ignore un second envoi pendant le premier', () => {
+    it('doit ignorer un second envoi pendant le premier', () => {
+      // étant donné
       service.send.mockReturnValueOnce(new Subject());
+
+      // quand
       store.send({ to: 'a@test.fr', message: '' });
       store.send({ to: 'b@test.fr', message: '' });
 
+      // alors
       expect(store.busy()).toBe(true);
       expect(service.send).toHaveBeenCalledOnce();
     });
 
-    it('affiche le refus du serveur', () => {
+    it('doit afficher le refus du serveur, puis l’effacer avec les messages', () => {
+      // étant donné
       service.send.mockReturnValueOnce(throwError(() => ({ code: 'functions/invalid-argument', message: 'Adresse invalide.' })));
+
+      // quand
       store.send({ to: 'x', message: '' });
 
+      // alors
       expect(store.error()).toBe('Adresse invalide.');
       expect(store.busy()).toBe(false);
 
+      // quand
       store.clearMessages();
+      // alors
       expect(store.error()).toBeNull();
     });
 
-    it("sans dossier sélectionné, n'envoie rien", () => {
+    it("doit ne rien envoyer quand aucun dossier n'est sélectionné", () => {
+      // étant donné
       dossierStore.selectedId.set(null);
+
+      // quand
       store.send({ to: 'a@test.fr', message: '' });
 
+      // alors
       expect(service.send).not.toHaveBeenCalled();
       expect(store.busy()).toBe(false);
     });

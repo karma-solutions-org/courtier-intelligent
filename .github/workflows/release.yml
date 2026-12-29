@@ -22,3 +22,5 @@ jobs:
         with:
           token: ${{ secrets.BOT_GITHUB_ACTION_TOKEN }}
           release-type: node
+          # The versioned package is the Angular app, in app/.
+          path: app

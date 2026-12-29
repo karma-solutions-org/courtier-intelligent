@@ -22,31 +22,43 @@ async function setup(graceEndsAt: number, role: UserRole) {
 }
 
 describe('LimitBannerPresentationComponent', () => {
-  describe('pendant le délai de grâce', () => {
-    it("l'administrateur sait quoi faire et avant quand", async () => {
+  describe('étant donné un cabinet pendant le délai de grâce', () => {
+    it("doit dire à l'administrateur quoi faire et avant quand", async () => {
+      // étant donné
       const banner = await setup(IN_GRACE, 'admin');
+
+      // alors
       await expect.element(banner.getByText(/Votre offre autorise 3 utilisateurs, votre cabinet en compte davantage\./)).toBeVisible();
       await expect.element(banner.getByText(/Désactivez des membres avant le 15 janvier 2999/)).toBeVisible();
       await expect.element(banner).not.toHaveClass('expired');
     });
 
-    it('le courtier est prévenu de la date', async () => {
+    it('doit prévenir le courtier de la date', async () => {
+      // étant donné
       const banner = await setup(IN_GRACE, 'courtier');
+
+      // alors
       await expect.element(banner.getByText(/Après le 15 janvier 2999, l'accès sera réservé aux administrateurs\./)).toBeVisible();
       await expect.element(banner.getByText(/Désactivez des membres/)).not.toBeInTheDocument();
     });
   });
 
-  describe('délai dépassé', () => {
-    it("l'administrateur sait comment rétablir l'accès", async () => {
+  describe('étant donné un cabinet dont le délai de grâce est dépassé', () => {
+    it("doit dire à l'administrateur comment rétablir l'accès", async () => {
+      // étant donné
       const banner = await setup(EXPIRED, 'admin');
+
+      // alors
       await expect.element(banner).toHaveClass('expired');
       await expect.element(banner.getByText(/dépasse la limite de son offre \(3 utilisateurs\)/)).toBeVisible();
       await expect.element(banner.getByText(/Paramètres → Membres/)).toBeVisible();
     });
 
-    it("le courtier apprend que l'accès est réservé aux administrateurs", async () => {
+    it("doit apprendre au courtier que l'accès est réservé aux administrateurs", async () => {
+      // étant donné
       const banner = await setup(EXPIRED, 'courtier');
+
+      // alors
       await expect.element(banner.getByText(/l'accès est réservé aux administrateurs\./)).toBeVisible();
       await expect.element(banner.getByText(/Paramètres → Membres/)).not.toBeInTheDocument();
     });

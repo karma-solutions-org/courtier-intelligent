@@ -10,10 +10,10 @@
           [attr.data-status]="status"
           [routerLink]="dossiersUrl()"
           [queryParams]="{ statut: status }"
-          [attr.aria-label]="statusLabels[status] + ' : ' + counts()[status] + ' — ' + structure.counters.hint"
+          [attr.aria-label]="counts()[status] + ' ' + statusLabels[status] + ' — ' + structure.counters.hint"
         >
-          <span class="count">{{ counts()[status] }}</span>
-          <span class="label">{{ statusLabels[status] }}</span>
+          <!-- &ngsp; : le texte lu est « 2 Complet », comme le nom du lien (WCAG 2.5.3). -->
+          <span class="count">{{ counts()[status] }}</span>&ngsp;<span class="label">{{ statusLabels[status] }}</span>
         </a>
       }
     </div>

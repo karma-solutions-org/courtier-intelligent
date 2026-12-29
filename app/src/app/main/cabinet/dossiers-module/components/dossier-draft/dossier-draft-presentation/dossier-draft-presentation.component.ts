@@ -57,6 +57,8 @@ export class DossierDraftPresentationComponent {
   /** Champs obligatoires encore vides de la section affichée. */
   readonly sectionMissing = input<CanonicalPath[]>([]);
   readonly answers = input<CanonicalData>({});
+  /** Valeurs lues dans les documents, trop incertaines pour être écrites sans l'accord du courtier. */
+  readonly toConfirmCount = input(0);
   /** Réponses reprises du dossier précédent encore à vérifier. */
   readonly toVerify = input<CanonicalPath[]>([]);
   /** Signale les champs obligatoires vides (et l'absence d'extranet coché). */

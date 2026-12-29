@@ -30,37 +30,49 @@ async function setup(fields: MissingField[], options: { initial?: CanonicalData;
 }
 
 describe('MissingFieldsFormPresentationComponent', () => {
-  it("pose chaque champ une fois, obligatoire ; une question du produit garde son libellé et s'affiche toujours", async () => {
+  it("doit poser chaque champ une fois, obligatoire, une question du produit gardant son libellé et s'affichant toujours", async () => {
+    // étant donné
     const { root } = await setup([PROFESSION, BRAND, PROFESSION]);
 
+    // alors
     await expect.element(root.getByRole('textbox', { name: 'Profession exercée *' })).toBeVisible();
     await expect.element(root.getByRole('textbox', { name: 'Marque *' })).toBeVisible();
     expect(root.getByRole('textbox').elements()).toHaveLength(2);
   });
 
-  it("n'envoie rien tant qu'un champ est vide, et le signale", async () => {
+  it("doit ne rien envoyer, et doit le signaler, quand le courtier envoie avec un champ vide", async () => {
+    // étant donné
     const { root, sent } = await setup([PROFESSION, BRAND]);
+
+    // quand
     await root.getByRole('textbox', { name: 'Marque *' }).fill('Peugeot');
     await root.getByRole('button', { name: "Envoyer à l'extension" }).click();
 
+    // alors
     expect(sent).toEqual([]);
     await expect.element(root.getByText('Ce champ est obligatoire')).toBeVisible();
   });
 
-  it('envoie seulement les réponses aux champs demandés, pré-remplies par le dossier', async () => {
+  it('doit envoyer seulement les réponses aux champs demandés, pré-remplies par le dossier, quand le courtier envoie', async () => {
+    // étant donné
     const { root, sent } = await setup([PROFESSION, BRAND], {
       initial: { 'vehicle.brand': 'Renault', 'driver.lastName': 'Martin' },
     });
     await expect.element(root.getByRole('textbox', { name: 'Marque *' })).toHaveValue('Renault');
 
+    // quand
     await root.getByRole('textbox', { name: 'Profession exercée *' }).fill('Infirmière');
     await root.getByRole('button', { name: "Envoyer à l'extension" }).click();
 
+    // alors
     expect(sent).toEqual([{ 'driver.profession': 'Infirmière', 'vehicle.brand': 'Renault' }]);
   });
 
-  it("pendant l'envoi : bouton désactivé", async () => {
+  it("doit désactiver le bouton pendant l'envoi", async () => {
+    // étant donné
     const { root } = await setup([PROFESSION], { busy: true });
+
+    // alors
     await expect.element(root.getByRole('button', { name: "Envoyer à l'extension" })).toBeDisabled();
   });
 });

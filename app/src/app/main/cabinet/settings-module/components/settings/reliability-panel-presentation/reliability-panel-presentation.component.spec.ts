@@ -53,11 +53,13 @@ async function setup(inputs: Record<string, unknown> = {}) {
 }
 
 describe('ReliabilityPanelPresentationComponent', () => {
-  it('affiche une ligne par assureur, avec son nom et son logo (ou son identifiant et son initiale)', async () => {
+  it('doit afficher une ligne par assureur, avec son nom et son logo (ou son identifiant et son initiale)', async () => {
+    // étant donné
     const { element } = await setup({
       report: report([reliability('allianz', { launched: 4 }), reliability('luxior', { launched: 2 })]),
     });
 
+    // alors
     const rows = element.querySelectorAll('tr.summary');
     expect(rows.length).toBe(2);
     expect(text(rows[0].querySelector('.name'))).toBe('Allianz');
@@ -66,7 +68,8 @@ describe('ReliabilityPanelPresentationComponent', () => {
     expect(text(rows[1].querySelector('.initial'))).toBe('L');
   });
 
-  it('formate les chiffres en français : taux sans décimale, minutes et tentatives avec une décimale', async () => {
+  it('doit formater les chiffres en français : taux sans décimale, minutes et tentatives avec une décimale', async () => {
+    // étant donné
     const { element } = await setup({
       report: report([
         reliability('allianz', {
@@ -83,6 +86,7 @@ describe('ReliabilityPanelPresentationComponent', () => {
       ]),
     });
 
+    // alors
     const cells = [...element.querySelectorAll('tr.summary td')].map(text);
     expect(cells[0]).toBe('8');
     expect(cells[1]).toContain('6 86 %');
@@ -94,16 +98,19 @@ describe('ReliabilityPanelPresentationComponent', () => {
     expect(cells[6]).toBe('1,3');
   });
 
-  it('affiche « — » sans délai ni tentative, et aucun taux sans tarification terminée', async () => {
+  it('doit afficher « — » sans délai ni tentative, et aucun taux sans tarification terminée', async () => {
+    // étant donné
     const { element } = await setup({ report: report([reliability('allianz', { launched: 1, inProgress: 1 })]) });
 
+    // alors
     const cells = [...element.querySelectorAll('tr.summary td')].map(text);
     expect(element.querySelector('.rate')).toBeNull();
     expect(cells[5]).toBe('—');
     expect(cells[6]).toBe('—');
   });
 
-  it("signale un extranet fragile (moins de 50 % sur au moins 3 tarifications terminées) et un extranet fiable (80 % et plus)", async () => {
+  it("doit signaler un extranet fragile (moins de 50 % sur au moins 3 tarifications terminées) et un extranet fiable (80 % et plus)", async () => {
+    // étant donné
     const { element } = await setup({
       report: report([
         reliability('fragile', { launched: 4, captured: 1, failed: 3, successRate: 0.25 }),
@@ -112,6 +119,7 @@ describe('ReliabilityPanelPresentationComponent', () => {
       ]),
     });
 
+    // alors
     const groups = element.querySelectorAll('tbody.insurer-group');
     expect(groups[0].classList).toContain('weak');
     expect(groups[0].querySelector('.rate.weak')).not.toBeNull();
@@ -120,7 +128,8 @@ describe('ReliabilityPanelPresentationComponent', () => {
     expect(groups[2].querySelector('.rate.strong')).not.toBeNull();
   });
 
-  it('déplie le détail : questions manquantes et incidents signalés, avec leurs libellés', async () => {
+  it('doit déplier le détail replié, questions manquantes et incidents signalés avec leurs libellés, quand le courtier le demande', async () => {
+    // étant donné
     const { fixture, element } = await setup({
       report: report([
         reliability('allianz', {
@@ -135,9 +144,12 @@ describe('ReliabilityPanelPresentationComponent', () => {
 
     const toggle = element.querySelector<HTMLButtonElement>('button.expand')!;
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+    // quand
     toggle.click();
     await fixture.whenStable();
 
+    // alors
     const detail = text(element.querySelector('tr.detail'));
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(detail).toContain('Date du permis × 2');
@@ -145,26 +157,33 @@ describe('ReliabilityPanelPresentationComponent', () => {
     expect(detail).toContain('5 incident(s) au total');
   });
 
-  it('affiche le message vide sans assureur, et le bilan partiel quand la limite de dossiers est atteinte', async () => {
+  it('doit afficher le message vide sans assureur, et le bilan partiel quand la limite de dossiers est atteinte', async () => {
+    // étant donné
     const { element } = await setup({ report: report([], { truncated: true }) });
 
+    // alors
     expect(element.querySelector('table')).toBeNull();
     expect(text(element)).toContain('Aucune tarification ni incident sur la période.');
     expect(text(element)).toContain('Bilan partiel : les 500 dossiers les plus récents de la période');
   });
 
-  it("affiche le chargement puis l'erreur", async () => {
+  it("doit remplacer le chargement par l'erreur quand le calcul échoue", async () => {
+    // étant donné
     const { fixture, element } = await setup({ isPending: true });
     expect(text(element.querySelector('[role="status"]'))).toBe('Calcul du bilan…');
 
+    // quand
     fixture.componentRef.setInput('isPending', false);
     fixture.componentRef.setInput('error', 'Le service est momentanément indisponible. Réessayez.');
     await fixture.whenStable();
+
+    // alors
     expect(element.querySelector('[role="status"]')).toBeNull();
     expect(text(element.querySelector('[role="alert"]'))).toBe('Le service est momentanément indisponible. Réessayez.');
   });
 
-  it('émet la période choisie et la demande d’actualisation', async () => {
+  it('doit émettre la période choisie et la demande d’actualisation quand le courtier les choisit', async () => {
+    // étant donné
     const { fixture, element } = await setup({ report: report([]) });
     const periods: ReliabilityPeriod[] = [];
     let refreshed = 0;
@@ -173,10 +192,13 @@ describe('ReliabilityPanelPresentationComponent', () => {
 
     const toggles = [...element.querySelectorAll<HTMLButtonElement>('mat-button-toggle button')];
     expect(toggles.map(text)).toEqual(['7 jours', '30 jours', '90 jours']);
+
+    // quand
     toggles[2].click();
     toggles[1].click(); // période déjà affichée : rien n'est émis
     element.querySelector<HTMLButtonElement>('button.refresh')!.click();
 
+    // alors
     expect(periods).toEqual([90]);
     expect(refreshed).toBe(1);
   });

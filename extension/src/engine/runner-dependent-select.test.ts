@@ -96,18 +96,28 @@ describe('Listes dépendantes (Marque → Modèle → Énergie)', () => {
     return select.options[select.selectedIndex]?.textContent ?? '';
   };
 
-  it.each([150, 700])('remplit modèle et énergie une fois leur liste chargée (chargement en %i ms)', async delayMs => {
+  it.each([150, 700])('doit remplir modèle et énergie une fois leur liste chargée (chargement en %i ms)', async delayMs => {
+    // étant donné
     const page = mountZephirLike(document, delayMs);
+
+    // quand
     await start();
     await until(() => label('modele') === 'TRAFIC' && label('energie') === 'GAZOLE');
+
+    // alors
     expect(label('marque')).toBe('RENAULT');
     expect(page.brandChanges()).toBe(1);
   });
 
-  it('ne rechoisit pas une marque déjà choisie (cela viderait le modèle)', async () => {
+  it('doit ne pas rechoisir une marque déjà choisie (cela viderait le modèle)', async () => {
+    // étant donné
     const page = mountZephirLike(document, 150, true);
+
+    // quand
     await start();
     await until(() => label('modele') === 'TRAFIC' && label('energie') === 'GAZOLE');
+
+    // alors
     expect(page.brandChanges()).toBe(0);
   });
 });

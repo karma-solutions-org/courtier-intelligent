@@ -25,49 +25,61 @@ describe('SessionService', () => {
     service = TestBed.inject(SessionService);
   });
 
-  describe("identifiant d'appareil", () => {
-    it('est créé une fois puis réutilisé', async () => {
-      const first = await service.deviceId();
+  it("doit créer l'identifiant d'appareil une fois puis le réutiliser", async () => {
+    // quand
+    const first = await service.deviceId();
 
-      expect(first).toMatch(/^[0-9a-f-]{36}$/);
-      expect(await service.deviceId()).toBe(first);
-    });
-
-    it('est conservé dans le navigateur : une nouvelle instance (page rechargée) retrouve le même', async () => {
-      const first = await service.deviceId();
-
-      const reloaded = TestBed.runInInjectionContext(() => new SessionService());
-
-      expect(await reloaded.deviceId()).toBe(first);
-    });
+    // alors
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    expect(await service.deviceId()).toBe(first);
   });
 
-  it("ouvre la session de cet appareil avec une description lisible de l'appareil", async () => {
+  it("doit retrouver le même identifiant d'appareil quand la page est rechargée (conservé dans le navigateur)", async () => {
+    // étant donné
+    const first = await service.deviceId();
+
+    // quand
+    const reloaded = TestBed.runInInjectionContext(() => new SessionService());
+
+    // alors
+    expect(await reloaded.deviceId()).toBe(first);
+  });
+
+  it("doit ouvrir la session de cet appareil avec une description lisible de l'appareil", async () => {
+    // étant donné
     const deviceId = await service.deviceId();
 
+    // quand
     await firstValueFrom(service.open());
 
+    // alors
     expect(backend.calls).toEqual([
       { name: 'sessions-ouvrir', data: { deviceId, appareil: expect.stringMatching(/^(Chrome|Edge|Firefox|Safari|Navigateur) · .+$/) } },
     ]);
   });
 
-  it('ferme la session ; une erreur du serveur n’empêche pas la déconnexion', async () => {
+  it('doit fermer la session sans empêcher la déconnexion quand le serveur renvoie une erreur', async () => {
+    // étant donné
     backend.givenError('sessions-fermer', { code: 'functions/unavailable' });
 
+    // alors
     await expect(firstValueFrom(service.close())).resolves.toBeUndefined();
     expect(backend.calls[0]).toEqual({ name: 'sessions-fermer', data: {} });
   });
 
-  it('envoie un signal de vie sur la fiche du membre', async () => {
+  it('doit envoyer un signal de vie sur la fiche du membre', async () => {
+    // quand
     await firstValueFrom(service.heartbeat('c1', 'u1'));
 
+    // alors
     expect(database.calls).toEqual([{ method: 'update', path: MEMBER, data: { 'session.lastSeen': 'SERVER_TIMESTAMP' } }]);
   });
 
-  it('suit la session autorisée du membre (null sans session ou sans fiche)', async () => {
+  it('doit suivre la session autorisée du membre (null sans session ou sans fiche)', async () => {
+    // étant donné
     database.givenDocument(MEMBER, { id: 'u1', session: { id: 'appareil', authTime: 42, appareil: 'Chrome · Windows' } });
 
+    // alors
     expect((await firstValueFrom(service.watchActiveSession('c1', 'u1')))?.authTime).toBe(42);
     expect(await firstValueFrom(service.watchActiveSession('c1', 'absent'))).toBeNull();
   });

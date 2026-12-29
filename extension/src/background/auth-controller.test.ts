@@ -58,106 +58,289 @@ function setup() {
   return { state, auth, backend, sessions, controller, changes };
 }
 
-describe('Connexion (E6-1)', () => {
-  let t: ReturnType<typeof setup>;
-  beforeEach(() => {
-    t = setup();
-  });
-
-  it('connecte un courtier de cabinet dont la session de l’app est ouverte', async () => {
-    const result = await t.controller.signIn(' jean@cabinet.fr ', 'secret');
-
-    expect(t.auth.signIn).toHaveBeenCalledWith('jean@cabinet.fr', 'secret');
-    expect(t.backend.openExtensionSession).toHaveBeenCalledOnce();
-    expect(result).toEqual({
-      status: 'signed_in',
-      user: { uid: 'u1', email: 'jean@cabinet.fr', displayName: 'Jean Dupont', cabinetId: 'cabinet-1', role: 'courtier' },
+describe('createAuthController', () => {
+  describe('étant donné un courtier qui se connecte par e-mail et mot de passe (E6-1)', () => {
+    let t: ReturnType<typeof setup>;
+    beforeEach(() => {
+      t = setup();
     });
-    expect(t.changes).toEqual(['signed_in']);
+
+    it('doit connecter un courtier de cabinet dont la session de l’app est ouverte', async () => {
+      // quand
+      const result = await t.controller.signIn(' jean@cabinet.fr ', 'secret');
+
+      // alors
+      expect(t.auth.signIn).toHaveBeenCalledWith('jean@cabinet.fr', 'secret');
+      expect(t.backend.openExtensionSession).toHaveBeenCalledOnce();
+      expect(result).toEqual({
+        status: 'signed_in',
+        user: { uid: 'u1', email: 'jean@cabinet.fr', displayName: 'Jean Dupont', cabinetId: 'cabinet-1', role: 'courtier' },
+      });
+      expect(t.changes).toEqual(['signed_in']);
+    });
+
+    it('doit refuser un compte sans cabinet, et le déconnecter', async () => {
+      // étant donné
+      t.state.signInResult = { ...courtier, cabinetId: null, role: null };
+
+      // quand
+      const connexion = t.controller.signIn('a@b.fr', 'x');
+
+      // alors
+      await expect(connexion).rejects.toThrow(MESSAGES.noCabinet);
+      expect(t.backend.openExtensionSession).not.toHaveBeenCalled();
+      expect(t.auth.signOut).toHaveBeenCalledOnce();
+      expect(await t.controller.getState()).toEqual({ status: 'signed_out', notice: null });
+    });
+
+    it('doit refuser, et déconnecter, quand aucune session de l’app n’est ouverte sur l’appareil', async () => {
+      // étant donné
+      t.state.openError = { code: 'functions/failed-precondition', message: 'peu importe', details: { reason: 'no_app_session' } };
+
+      // quand
+      const connexion = t.controller.signIn('a@b.fr', 'x');
+
+      // alors
+      await expect(connexion).rejects.toThrow(MESSAGES.noAppSession);
+      expect(t.auth.signOut).toHaveBeenCalledOnce();
+      expect(await t.controller.getState()).toEqual({ status: 'signed_out', notice: null });
+      expect(t.changes).toEqual([]);
+    });
+
+    it('doit refuser un mauvais mot de passe avec un message clair', async () => {
+      // étant donné
+      t.state.signInResult = Object.assign(new Error('x'), { code: 'auth/invalid-credential' });
+
+      // quand
+      const connexion = t.controller.signIn('a@b.fr', 'mauvais');
+
+      // alors
+      await expect(connexion).rejects.toThrow(MESSAGES.badCredentials);
+      expect(t.backend.openExtensionSession).not.toHaveBeenCalled();
+    });
+
+    it('doit refuser un compte désactivé par le serveur (cabinet désactivé, membre désactivé)', async () => {
+      // étant donné
+      t.state.openError = { code: 'functions/permission-denied', message: 'Ce cabinet est désactivé.' };
+
+      // quand
+      const connexion = t.controller.signIn('a@b.fr', 'x');
+
+      // alors
+      await expect(connexion).rejects.toThrow('Ce cabinet est désactivé.');
+      expect(t.auth.signOut).toHaveBeenCalled();
+    });
+
+    it('doit lever une UserFacingError (message affichable tel quel) quand la connexion échoue', async () => {
+      // étant donné
+      t.state.signInResult = Object.assign(new Error('x'), { code: 'auth/network-request-failed' });
+
+      // quand
+      const connexion = t.controller.signIn('a@b.fr', 'x');
+
+      // alors
+      await expect(connexion).rejects.toBeInstanceOf(UserFacingError);
+    });
   });
 
-  it('refuse un compte sans cabinet, et le déconnecte', async () => {
-    t.state.signInResult = { ...courtier, cabinetId: null, role: null };
+  describe('étant donné un courtier connecté automatiquement par le jeton de l’app', () => {
+    let t: ReturnType<typeof setup>;
+    beforeEach(() => {
+      t = setup();
+    });
 
-    await expect(t.controller.signIn('a@b.fr', 'x')).rejects.toThrow(MESSAGES.noCabinet);
+    it('doit connecter avec le jeton transmis par l’app et ouvrir la session d’extension', async () => {
+      // quand
+      const result = await t.controller.signInWithToken('jeton-app');
 
-    expect(t.backend.openExtensionSession).not.toHaveBeenCalled();
+      // alors
+      expect(t.auth.signInWithToken).toHaveBeenCalledWith('jeton-app');
+      expect(t.auth.signIn).not.toHaveBeenCalled();
+      expect(t.backend.openExtensionSession).toHaveBeenCalledOnce();
+      expect(result).toMatchObject({ status: 'signed_in', user: { uid: 'u1', cabinetId: 'cabinet-1' } });
+      expect(t.changes).toEqual(['signed_in']);
+    });
+
+    it('doit refuser un compte sans cabinet, et le déconnecter', async () => {
+      // étant donné
+      t.state.signInResult = { ...courtier, cabinetId: null, role: null };
+
+      // quand
+      const connexion = t.controller.signInWithToken('jeton-app');
+
+      // alors
+      await expect(connexion).rejects.toThrow(MESSAGES.noCabinet);
+      expect(t.backend.openExtensionSession).not.toHaveBeenCalled();
+      expect(t.auth.signOut).toHaveBeenCalledOnce();
+    });
+
+    it('doit refuser, et déconnecter, quand l’extension n’est pas sur l’appareil de l’app', async () => {
+      // étant donné
+      t.state.openError = { code: 'functions/failed-precondition', message: 'x', details: { reason: 'device_mismatch' } };
+
+      // quand
+      const connexion = t.controller.signInWithToken('jeton-app');
+
+      // alors
+      await expect(connexion).rejects.toThrow(MESSAGES.wrongDevice);
+      expect(t.auth.signOut).toHaveBeenCalledOnce();
+      expect(t.changes).toEqual([]);
+    });
+
+    it('doit donner un message affichable quand le jeton est expiré ou invalide', async () => {
+      // étant donné
+      t.state.signInResult = Object.assign(new Error('x'), { code: 'auth/invalid-custom-token' });
+
+      // quand
+      const connexion = t.controller.signInWithToken('perime');
+
+      // alors
+      await expect(connexion).rejects.toThrow(MESSAGES.autoConnectExpired);
+      expect(t.backend.openExtensionSession).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('étant donné un courtier connecté dont la session est gardée (E6-3)', () => {
+    let t: ReturnType<typeof setup>;
+    beforeEach(async () => {
+      t = setup();
+      await t.controller.signIn('jean@cabinet.fr', 'secret');
+      t.changes.length = 0;
+    });
+
+    it('doit rester connecté tant que la connexion de l’extension est enregistrée dans la session de l’app', async () => {
+      // quand
+      const state = await t.controller.verify();
+
+      // alors
+      expect(state).toMatchObject({ status: 'signed_in' });
+      expect(t.auth.signOut).not.toHaveBeenCalled();
+      expect(t.changes).toEqual([]);
+    });
+
+    it('doit perdre l’accès dès que la session de l’app est coupée (déconnexion, appareil réinitialisé, membre désactivé)', async () => {
+      // étant donné
+      t.state.session = { kind: 'closed' };
+
+      // quand
+      const state = await t.controller.verify();
+
+      // alors
+      expect(state).toEqual({ status: 'signed_out', notice: MESSAGES.sessionClosed });
+      expect(t.auth.signOut).toHaveBeenCalledOnce();
+      expect(t.changes).toEqual([`signed_out:${MESSAGES.sessionClosed}`]);
+      expect(await t.controller.getState()).toEqual({ status: 'signed_out', notice: MESSAGES.sessionClosed });
+    });
+
+    it('doit perdre l’accès quand l’app s’est reconnectée (la session ne porte plus la connexion de l’extension)', async () => {
+      // étant donné
+      t.state.session = { kind: 'open', extensionAuthTime: null };
+
+      // quand
+      const state = await t.controller.verify();
+
+      // alors
+      expect(state.status).toBe('signed_out');
+    });
+
+    it('doit perdre l’accès quand la session porte la connexion d’une autre extension (autre auth_time)', async () => {
+      // étant donné
+      t.state.session = { kind: 'open', extensionAuthTime: 999 };
+
+      // quand
+      const state = await t.controller.verify();
+
+      // alors
+      expect(state.status).toBe('signed_out');
+    });
+
+    it('doit ne pas déconnecter sur une simple erreur réseau', async () => {
+      // étant donné
+      t.state.session = { kind: 'unknown' };
+
+      // quand
+      const state = await t.controller.verify();
+
+      // alors
+      expect(state).toMatchObject({ status: 'signed_in' });
+      expect(t.auth.signOut).not.toHaveBeenCalled();
+    });
+
+    it('doit signaler la perte quand le jeton a été révoqué par le serveur (membre désactivé)', async () => {
+      // étant donné
+      t.state.user = null; // Firebase n'a plus d'utilisateur : le jeton ne peut plus être rafraîchi
+
+      // quand
+      const state = await t.controller.verify();
+
+      // alors
+      expect(state).toEqual({ status: 'signed_out', notice: MESSAGES.sessionClosed });
+      expect(t.changes).toEqual([`signed_out:${MESSAGES.sessionClosed}`]);
+    });
+
+    it('doit ne rien signaler quand personne n’était connecté', async () => {
+      // étant donné
+      const fresh = setup();
+
+      // quand
+      const state = await fresh.controller.verify();
+
+      // alors
+      expect(state).toEqual({ status: 'signed_out', notice: null });
+      expect(fresh.changes).toEqual([]);
+      expect(fresh.sessions.read).not.toHaveBeenCalled();
+    });
+
+    it('doit retrouver la connexion au réveil du service worker (jeton restauré), sans nouvelle saisie', async () => {
+      // quand
+      const woken = createAuthController({ auth: t.auth, backend: t.backend, sessions: t.sessions });
+
+      // alors
+      expect(await woken.getState()).toMatchObject({ status: 'signed_in', user: { uid: 'u1' } });
+      expect(await woken.verify()).toMatchObject({ status: 'signed_in' });
+    });
+
+    it('doit ne pas considérer connecté un compte sans cabinet restauré', async () => {
+      // étant donné
+      t.state.user = { ...courtier, cabinetId: null, role: null };
+
+      // quand
+      const state = await t.controller.verify();
+
+      // alors
+      expect(state.status).toBe('signed_out');
+    });
+  });
+
+  it('doit libérer la connexion de l’extension côté serveur puis se déconnecter, même si le serveur est injoignable', async () => {
+    // étant donné
+    const t = setup();
+    await t.controller.signIn('jean@cabinet.fr', 'secret');
+    vi.mocked(t.backend.closeExtensionSession).mockRejectedValueOnce(new Error('réseau'));
+
+    // quand
+    const state = await t.controller.signOut();
+
+    // alors
+    expect(state).toEqual({ status: 'signed_out', notice: null });
+    expect(t.backend.closeExtensionSession).toHaveBeenCalledOnce();
     expect(t.auth.signOut).toHaveBeenCalledOnce();
-    expect(await t.controller.getState()).toEqual({ status: 'signed_out', notice: null });
   });
 
-  it('refuse quand aucune session de l’app n’est ouverte sur l’appareil, et déconnecte', async () => {
-    t.state.openError = { code: 'functions/failed-precondition', message: 'peu importe', details: { reason: 'no_app_session' } };
+  it('doit ne pas afficher de message de session perdue après une déconnexion volontaire', async () => {
+    // étant donné
+    const t = setup();
+    await t.controller.signIn('jean@cabinet.fr', 'secret');
 
-    await expect(t.controller.signIn('a@b.fr', 'x')).rejects.toThrow(MESSAGES.noAppSession);
+    // quand
+    await t.controller.signOut();
 
-    expect(t.auth.signOut).toHaveBeenCalledOnce();
-    expect(await t.controller.getState()).toEqual({ status: 'signed_out', notice: null });
-    expect(t.changes).toEqual([]);
-  });
-
-  it('refuse un mauvais mot de passe avec un message clair', async () => {
-    t.state.signInResult = Object.assign(new Error('x'), { code: 'auth/invalid-credential' });
-
-    await expect(t.controller.signIn('a@b.fr', 'mauvais')).rejects.toThrow(MESSAGES.badCredentials);
-    expect(t.backend.openExtensionSession).not.toHaveBeenCalled();
-  });
-
-  it('refuse un compte désactivé par le serveur (cabinet désactivé, membre désactivé)', async () => {
-    t.state.openError = { code: 'functions/permission-denied', message: 'Ce cabinet est désactivé.' };
-
-    await expect(t.controller.signIn('a@b.fr', 'x')).rejects.toThrow('Ce cabinet est désactivé.');
-    expect(t.auth.signOut).toHaveBeenCalled();
-  });
-
-  it('les erreurs de connexion sont des UserFacingError (message affichable tel quel)', async () => {
-    t.state.signInResult = Object.assign(new Error('x'), { code: 'auth/network-request-failed' });
-
-    await expect(t.controller.signIn('a@b.fr', 'x')).rejects.toBeInstanceOf(UserFacingError);
+    // alors
+    expect(await t.controller.verify()).toEqual({ status: 'signed_out', notice: null });
   });
 });
 
-describe('Connexion automatique par jeton de l’app', () => {
-  let t: ReturnType<typeof setup>;
-  beforeEach(() => {
-    t = setup();
-  });
-
-  it('connecte avec le jeton transmis par l’app et ouvre la session d’extension', async () => {
-    const result = await t.controller.signInWithToken('jeton-app');
-
-    expect(t.auth.signInWithToken).toHaveBeenCalledWith('jeton-app');
-    expect(t.auth.signIn).not.toHaveBeenCalled();
-    expect(t.backend.openExtensionSession).toHaveBeenCalledOnce();
-    expect(result).toMatchObject({ status: 'signed_in', user: { uid: 'u1', cabinetId: 'cabinet-1' } });
-    expect(t.changes).toEqual(['signed_in']);
-  });
-
-  it('refuse un compte sans cabinet, et le déconnecte', async () => {
-    t.state.signInResult = { ...courtier, cabinetId: null, role: null };
-
-    await expect(t.controller.signInWithToken('jeton-app')).rejects.toThrow(MESSAGES.noCabinet);
-    expect(t.backend.openExtensionSession).not.toHaveBeenCalled();
-    expect(t.auth.signOut).toHaveBeenCalledOnce();
-  });
-
-  it('refuse si l’extension n’est pas sur l’appareil de l’app, et déconnecte', async () => {
-    t.state.openError = { code: 'functions/failed-precondition', message: 'x', details: { reason: 'device_mismatch' } };
-
-    await expect(t.controller.signInWithToken('jeton-app')).rejects.toThrow(MESSAGES.wrongDevice);
-    expect(t.auth.signOut).toHaveBeenCalledOnce();
-    expect(t.changes).toEqual([]);
-  });
-
-  it('un jeton expiré ou invalide donne un message affichable', async () => {
-    t.state.signInResult = Object.assign(new Error('x'), { code: 'auth/invalid-custom-token' });
-
-    await expect(t.controller.signInWithToken('perime')).rejects.toThrow(MESSAGES.autoConnectExpired);
-    expect(t.backend.openExtensionSession).not.toHaveBeenCalled();
-  });
-});
-
-describe('Messages d’erreur', () => {
+describe('toUserMessage', () => {
   it.each([
     [{ code: 'auth/invalid-credential' }, MESSAGES.badCredentials],
     [{ code: 'auth/user-not-found' }, MESSAGES.badCredentials],
@@ -171,116 +354,30 @@ describe('Messages d’erreur', () => {
     [{ code: 'functions/unavailable', message: 'x' }, MESSAGES.generic],
     [new Error('inattendu'), MESSAGES.generic],
     [undefined, MESSAGES.generic],
-  ])('%j', (error, expected) => {
-    expect(toUserMessage(error)).toBe(expected);
-  });
-});
+  ])('doit traduire l’erreur %j en message affichable', (error, expected) => {
+    // quand
+    const message = toUserMessage(error);
 
-describe('Garde de la session (E6-3)', () => {
-  let t: ReturnType<typeof setup>;
-  beforeEach(async () => {
-    t = setup();
-    await t.controller.signIn('jean@cabinet.fr', 'secret');
-    t.changes.length = 0;
+    // alors
+    expect(message).toBe(expected);
   });
 
-  it('reste connecté tant que la connexion de l’extension est enregistrée dans la session de l’app', async () => {
-    expect(await t.controller.verify()).toMatchObject({ status: 'signed_in' });
-    expect(t.auth.signOut).not.toHaveBeenCalled();
-    expect(t.changes).toEqual([]);
-  });
-
-  it('perd l’accès dès que la session de l’app est coupée (déconnexion, appareil réinitialisé, membre désactivé)', async () => {
-    t.state.session = { kind: 'closed' };
-
-    const state = await t.controller.verify();
-
-    expect(state).toEqual({ status: 'signed_out', notice: MESSAGES.sessionClosed });
-    expect(t.auth.signOut).toHaveBeenCalledOnce();
-    expect(t.changes).toEqual([`signed_out:${MESSAGES.sessionClosed}`]);
-    expect(await t.controller.getState()).toEqual({ status: 'signed_out', notice: MESSAGES.sessionClosed });
-  });
-
-  it('perd l’accès quand l’app s’est reconnectée (la session ne porte plus la connexion de l’extension)', async () => {
-    t.state.session = { kind: 'open', extensionAuthTime: null };
-    expect((await t.controller.verify()).status).toBe('signed_out');
-  });
-
-  it('perd l’accès quand la session porte la connexion d’une autre extension (autre auth_time)', async () => {
-    t.state.session = { kind: 'open', extensionAuthTime: 999 };
-    expect((await t.controller.verify()).status).toBe('signed_out');
-  });
-
-  it('ne déconnecte pas sur une simple erreur réseau', async () => {
-    t.state.session = { kind: 'unknown' };
-
-    expect(await t.controller.verify()).toMatchObject({ status: 'signed_in' });
-    expect(t.auth.signOut).not.toHaveBeenCalled();
-  });
-
-  it('signale la perte quand le jeton a été révoqué par le serveur (membre désactivé)', async () => {
-    t.state.user = null; // Firebase n'a plus d'utilisateur : le jeton ne peut plus être rafraîchi
-
-    expect(await t.controller.verify()).toEqual({ status: 'signed_out', notice: MESSAGES.sessionClosed });
-    expect(t.changes).toEqual([`signed_out:${MESSAGES.sessionClosed}`]);
-  });
-
-  it('ne signale rien quand personne n’était connecté', async () => {
-    const fresh = setup();
-
-    expect(await fresh.controller.verify()).toEqual({ status: 'signed_out', notice: null });
-    expect(fresh.changes).toEqual([]);
-    expect(fresh.sessions.read).not.toHaveBeenCalled();
-  });
-
-  it('retrouve la connexion au réveil du service worker (jeton restauré), sans nouvelle saisie', async () => {
-    const woken = createAuthController({ auth: t.auth, backend: t.backend, sessions: t.sessions });
-
-    expect(await woken.getState()).toMatchObject({ status: 'signed_in', user: { uid: 'u1' } });
-    expect(await woken.verify()).toMatchObject({ status: 'signed_in' });
-  });
-
-  it('un compte sans cabinet restauré n’est pas considéré connecté', async () => {
-    t.state.user = { ...courtier, cabinetId: null, role: null };
-
-    expect((await t.controller.verify()).status).toBe('signed_out');
-  });
-});
-
-describe('Déconnexion', () => {
-  it('libère la connexion de l’extension côté serveur puis se déconnecte, même si le serveur est injoignable', async () => {
-    const t = setup();
-    await t.controller.signIn('jean@cabinet.fr', 'secret');
-    vi.mocked(t.backend.closeExtensionSession).mockRejectedValueOnce(new Error('réseau'));
-
-    const state = await t.controller.signOut();
-
-    expect(state).toEqual({ status: 'signed_out', notice: null });
-    expect(t.backend.closeExtensionSession).toHaveBeenCalledOnce();
-    expect(t.auth.signOut).toHaveBeenCalledOnce();
-  });
-
-  it('une déconnexion volontaire n’affiche pas de message de session perdue', async () => {
-    const t = setup();
-    await t.controller.signIn('jean@cabinet.fr', 'secret');
-    await t.controller.signOut();
-
-    expect(await t.controller.verify()).toEqual({ status: 'signed_out', notice: null });
-  });
-});
-
-describe('messages d’échec affichés dans le side panel', () => {
-  it('session expirée → reconnectez-vous', () => {
+  it('doit demander de se reconnecter quand la session a expiré', () => {
+    // alors
     expect(toUserMessage({ code: 'auth/user-token-expired' })).toBe(MESSAGES.sessionExpired);
     expect(toUserMessage({ code: 'functions/unauthenticated', message: 'x' })).toBe(MESSAGES.sessionExpired);
     expect(MESSAGES.sessionExpired).toMatch(/reconnectez-vous/);
   });
 
-  it('autorisation manquante', () => {
+  it('doit signaler l’autorisation manquante quand Firestore refuse l’accès', () => {
+    // alors
     expect(toUserMessage({ code: 'permission-denied', message: 'Missing or insufficient permissions.' })).toBe(MESSAGES.permissionDenied);
   });
+});
 
-  it('IA indisponible pour toute autre panne de l’IA', () => {
+describe('toAiMessage', () => {
+  it('doit dire l’IA indisponible pour toute autre panne de l’IA que la session ou l’autorisation', () => {
+    // alors
     expect(toAiMessage({ code: 'functions/resource-exhausted', message: 'quota' })).toBe(MESSAGES.aiUnavailable);
     expect(toAiMessage({ code: 'functions/unavailable' })).toBe(MESSAGES.aiUnavailable);
     expect(toAiMessage({ code: 'functions/unauthenticated' })).toBe(MESSAGES.sessionExpired);

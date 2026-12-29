@@ -35,7 +35,8 @@ describe('AssureProductsStore', () => {
     store = TestBed.inject(AssureProductsStore);
   });
 
-  it('donne les produits de chaque client, du dossier le plus récent au plus ancien, sans doublon', () => {
+  it('doit donner les produits de chaque client, du dossier le plus récent au plus ancien, sans doublon', () => {
+    // quand
     store.watch(['a1', 'a2']);
     dossiers$.next([
       dossier('d1', 'a1', 'auto', 1),
@@ -44,6 +45,7 @@ describe('AssureProductsStore', () => {
       dossier('d4', 'a2', 'sante'),
     ]);
 
+    // alors
     expect(watchDossiersOfAssures).toHaveBeenCalledWith('c1', ['a1', 'a2']);
     expect(store.productsByAssure()).toEqual(
       new Map([
@@ -54,28 +56,42 @@ describe('AssureProductsStore', () => {
     );
   });
 
-  it('ne relance pas la lecture pour les mêmes clients (ordre indifférent)', () => {
+  it('doit ne pas relancer la lecture pour les mêmes clients (ordre indifférent)', () => {
+    // quand
     store.watch(['a1', 'a2']);
     store.watch(['a2', 'a1', 'a1']);
 
+    // alors
     expect(watchDossiersOfAssures).toHaveBeenCalledOnce();
   });
 
-  it('sans client ou sans cabinet, ne lit rien et vide la colonne', () => {
+  it('doit ne rien lire et doit vider la colonne sans client ou sans cabinet', () => {
+    // étant donné
     store.watch(['a1']);
     dossiers$.next([dossier('d1', 'a1', 'auto')]);
+
+    // quand
     store.watch([]);
+
+    // alors
     expect(store.productsByAssure().size).toBe(0);
 
+    // quand
     cabinetId.set(null);
     store.watch(['a3']);
+
+    // alors
     expect(watchDossiersOfAssures).toHaveBeenCalledOnce();
   });
 
-  it('une lecture en échec laisse la colonne vide', () => {
+  it('doit laisser la colonne vide quand la lecture échoue', () => {
+    // étant donné
     watchDossiersOfAssures.mockReturnValueOnce(throwError(() => new Error('refus')));
+
+    // quand
     store.watch(['a1']);
 
+    // alors
     expect(store.productsByAssure().size).toBe(0);
   });
 });

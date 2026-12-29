@@ -49,8 +49,11 @@ describe('AssuresContainerComponent', () => {
     return { fixture, list, root: page.elementLocator(fixture.nativeElement) };
   }
 
-  it('transmet la liste filtrée, le total et l’état de chargement', async () => {
+  it('doit transmettre la liste filtrée, le total et l’état de chargement', async () => {
+    // étant donné
     const { list } = await setup();
+
+    // alors
     expect(list.assures()).toEqual([LEA]);
     expect(list.total()).toBe(2);
     expect(list.query()).toBe('lea');
@@ -62,33 +65,49 @@ describe('AssuresContainerComponent', () => {
     expect(list.detailBaseUrl()).toBe('/espace/clients');
   });
 
-  it('colonne « Produit » : suit les dossiers des clients affichés', async () => {
+  it('doit suivre les dossiers des clients affichés pour la colonne « Produit »', async () => {
+    // étant donné
     const { fixture, list } = await setup();
+
+    // alors
     expect(list.productsByAssure()).toEqual(new Map([['a1', ['Auto']]]));
     const ids = products.watch.mock.calls[0][0] as () => string[];
     expect(ids()).toEqual(['a1']);
 
+    // quand
     store.filtered.set([LEA, PAUL]);
     await fixture.whenStable();
+
+    // alors
     expect(ids()).toEqual(['a1', 'a2']);
   });
 
-  it('recherche, filtres, effacement et suite de la liste passent au store', async () => {
+  it('doit passer au store la recherche, les filtres, l’effacement et la suite de la liste', async () => {
+    // étant donné
     const { list } = await setup();
+
+    // quand
     list.queryChanged.emit('durand');
     list.filtersChanged.emit({ type: 'pro' });
     list.filtersCleared.emit();
     list.loadMore.emit();
+
+    // alors
     expect(store.setQuery).toHaveBeenCalledWith('durand');
     expect(store.setFilters).toHaveBeenCalledWith({ type: 'pro' });
     expect(store.clearFilters).toHaveBeenCalled();
     expect(store.loadMore).toHaveBeenCalled();
   });
 
-  it("affiche l'erreur du store", async () => {
+  it("doit afficher l'erreur du store", async () => {
+    // étant donné
     const { fixture, root } = await setup();
+
+    // quand
     store.error.set('Lecture impossible.');
     await fixture.whenStable();
+
+    // alors
     await expect.element(root.getByRole('alert')).toHaveTextContent('Lecture impossible.');
   });
 });

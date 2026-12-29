@@ -10,13 +10,19 @@ async function setup() {
 }
 
 describe('LandingOffersPreviewPresentationComponent', () => {
-  it('décoratif : caché aux lecteurs d’écran', async () => {
+  it('doit être caché aux lecteurs d’écran (décoratif)', async () => {
+    // étant donné
     const host = await setup();
+
+    // alors
     expect(host.querySelector('.preview')?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('une carte par offre ; la première est l’offre retenue', async () => {
+  it('doit afficher une carte par offre, la première étant l’offre retenue', async () => {
+    // étant donné
     const host = await setup();
+
+    // alors
     const offers = [...host.querySelectorAll('.offer')];
     expect(offers.map(offer => offer.querySelector('.offer-insurer')?.textContent)).toEqual(['Assureur A', 'Assureur B', 'Assureur C']);
     expect(offers.map(offer => offer.classList.contains('chosen'))).toEqual([true, false, false]);
@@ -24,8 +30,11 @@ describe('LandingOffersPreviewPresentationComponent', () => {
     expect(offers[0].querySelector('.chosen-badge')?.textContent).toBe('Offre retenue');
   });
 
-  it('écart au besoin : couleur et icône selon le statut', async () => {
+  it('doit colorer l’écart au besoin et choisir son icône selon le statut', async () => {
+    // étant donné
     const host = await setup();
+
+    // alors
     const gaps = [...host.querySelectorAll('p.gap')];
     expect(gaps.map(gap => gap.className)).toEqual(['gap gap-ok', 'gap gap-warn', 'gap gap-ko']);
     expect(gaps.map(gap => gap.querySelector('mat-icon')?.textContent)).toEqual(['check_circle', 'error', 'cancel']);

@@ -5,7 +5,8 @@ import { BackendProvider } from '../../../../core/providers/backend.provider';
 import { AuthService } from './auth.service';
 
 describe('AuthService.createCabinet', () => {
-  it("recharge le token avant l'appel : une adresse vérifiée depuis l'ouverture de la page est acceptée", async () => {
+  it("doit recharger le token avant l'appel, pour accepter une adresse vérifiée depuis l'ouverture de la page", async () => {
+    // étant donné
     const calls: string[] = [];
     TestBed.configureTestingModule({
       providers: [
@@ -14,8 +15,10 @@ describe('AuthService.createCabinet', () => {
       ],
     });
 
+    // quand
     await firstValueFrom(TestBed.inject(AuthService).createCabinet(' Cabinet Test '));
 
+    // alors
     // Avant : token à jour (email_verified) ; après : claims du cabinet tout juste posés.
     expect(calls).toEqual(['refreshToken', 'cabinets-creerMonCabinet', 'refreshToken']);
   });

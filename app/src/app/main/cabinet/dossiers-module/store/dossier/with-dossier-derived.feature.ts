@@ -7,6 +7,7 @@ import {
   ANSWERS_EDITABLE_DOSSIER_STATUSES,
   EDITABLE_DOSSIER_STATUSES,
   insurersForProduct,
+  isAnswered,
   NeedAnalysis,
   schemaWithComplements,
   suggestNeed,
@@ -73,6 +74,8 @@ export function withDossierDerived() {
         missing,
         isComplete: computed(() => schema().length > 0 && missing().length === 0),
         labels: computed(() => labelsByPath(schema())),
+        /** Valeurs lues à confirmer dont le champ est toujours vide (remplies à la main entre-temps, elles n'ont plus d'objet). */
+        toConfirm: computed(() => store.readToConfirm().filter(({ canonicalPath }) => !isAnswered(store.answers()[canonicalPath]))),
         /** Référentiel des garanties du produit : base des garanties indispensables et souhaitées. */
         guarantees: computed(() => product()?.guaranteeCatalog ?? []),
         need: computed<NeedAnalysis | null>(() => store.dossier()?.needAnalysis ?? null),

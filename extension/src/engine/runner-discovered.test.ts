@@ -27,7 +27,8 @@ describe('FormRunner : question découverte, demandée au courtier', () => {
     document.body.innerHTML = '';
   });
 
-  it('le chemin renvoyé par le serveur devient un champ manquant du job', async () => {
+  it('doit faire du chemin renvoyé par le serveur un champ manquant du job', async () => {
+    // étant donné
     document.body.innerHTML = `<form><div class="form-input"><label><span>Le véhicule est-il utilisé pour le transport de matières dangereuses ?</span></label>
       <div class="form-input"><mat-button-toggle-group role="group" required="" class="ng-untouched ng-pristine ng-invalid">
         <mat-button-toggle value="true"><button type="button" aria-pressed="false" name="AUTO03"><span><span>Oui</span></span></button></mat-button-toggle>
@@ -48,8 +49,12 @@ describe('FormRunner : question découverte, demandée au courtier', () => {
       quietMs: 20,
       settleTimeoutMs: 300,
     });
+
+    // quand
     await runner.start();
     await until(() => updates.some(u => u.missingFields?.length));
+
+    // alors
     expect(reported[0]).toEqual(['Le véhicule est-il utilisé pour le transport de matières dangereuses ?']);
     const needsInfo = updates.find(u => u.missingFields?.length);
     expect(needsInfo?.status).toBe('needs_info');
@@ -64,7 +69,8 @@ describe('FormRunner : pause', () => {
     document.body.innerHTML = '';
   });
 
-  it('ne remplit rien en pause, remplit à la reprise', async () => {
+  it('doit ne rien remplir en pause, puis remplir à la reprise', async () => {
+    // étant donné
     document.body.innerHTML = '<form><label for="n">Nom</label><input id="n" name="nom" /></form>';
     runner = new FormRunner(job, {
       doc: document,
@@ -75,10 +81,18 @@ describe('FormRunner : pause', () => {
       settleTimeoutMs: 300,
     });
     runner.pause();
+
+    // quand
     await runner.start();
+
+    // alors
     const input = document.querySelector<HTMLInputElement>('#n')!;
     expect(input.value).toBe('');
+
+    // quand
     await runner.resume();
+
+    // alors
     expect(input.value).toBe('Dupont');
   });
 });
@@ -91,13 +105,19 @@ describe('FormRunner : tarif affiché (bouton « Sauvegarder le tarif »)', () =
     document.body.innerHTML = '';
   });
 
-  it('page de résultat avec un tarif : oui', () => {
+  it('doit voir un tarif sur une page de résultat avec un tarif', () => {
+    // étant donné
     document.body.innerHTML = RESULT_TABLE;
+
+    // alors
     expect(make().hasTariffOnPage()).toBe(true);
   });
 
-  it('formulaire à remplir : non', () => {
+  it('doit ne pas voir de tarif sur un formulaire à remplir', () => {
+    // étant donné
     document.body.innerHTML = '<form><label for="n">Nom</label><input id="n" name="nom" /><button>Suivant</button></form>';
+
+    // alors
     expect(make().hasTariffOnPage()).toBe(false);
   });
 });

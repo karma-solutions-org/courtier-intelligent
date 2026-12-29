@@ -70,9 +70,12 @@ describe('AuthStore', () => {
 
   afterEach(() => vi.useRealTimers());
 
-  describe('état de connexion', () => {
-    it('déconnecté : initialisé, sans cabinet, prêt', () => {
+  describe('étant donné un utilisateur déconnecté', () => {
+    it('doit être initialisé, sans cabinet et prêt, sans ouvrir de session', () => {
+      // quand
       const store = create(null);
+
+      // alors
       expect(store.initialized()).toBe(true);
       expect(store.isAuthenticated()).toBe(false);
       expect(store.cabinetId()).toBeNull();
@@ -80,172 +83,261 @@ describe('AuthStore', () => {
       expect(session.open).not.toHaveBeenCalled();
     });
 
-    it('membre de cabinet : ouvre la session de cet appareil, puis devient prêt', () => {
+    it('doit aller à l’espace, ou à la page demandée avant la connexion (une seule fois), quand il se connecte', () => {
+      // étant donné
+      const store = create();
+
+      // quand
+      store.signIn({ email: 'a@b.fr', password: 'secret' });
+
+      // alors
+      expect(router.navigateByUrl).toHaveBeenLastCalledWith('/espace');
+      expect(store.isFulfilled()).toBe(true);
+
+      // quand
+      store.setRedirectUrl('/invitation?code=abc');
+      store.signIn({ email: 'a@b.fr', password: 'secret' });
+
+      // alors
+      expect(router.navigateByUrl).toHaveBeenLastCalledWith('/invitation?code=abc');
+      expect(store.redirectUrl()).toBeNull();
+    });
+
+    it("doit n'accepter qu'une page interne comme retour après connexion", () => {
+      // étant donné
+      const store = create();
+      for (const url of ['https://pirate.example', '//pirate.example', 'javascript:alert(1)']) {
+        // quand
+        store.setRedirectUrl(url);
+
+        // alors
+        expect(store.redirectUrl()).toBeNull();
+      }
+    });
+
+    it('doit afficher un message lisible, sans révéler si le compte existe, quand les identifiants sont refusés', () => {
+      // étant donné
+      const store = create();
+      auth.signIn.mockReturnValue(throwError(() => ({ code: 'auth/user-not-found' })));
+
+      // quand
+      store.signIn({ email: 'a@b.fr', password: 'x' });
+
+      // alors
+      expect(store.error()).toBe('Email ou mot de passe incorrect.');
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('doit signaler le lien de vérification envoyé, puis ouvrir l’espace une fois le cabinet créé, quand il s’inscrit', () => {
+      // étant donné
+      const store = create();
+      const completed = new Subject<void>();
+      auth.completeSignUp.mockReturnValue(completed);
+
+      // quand
+      store.signUp({ email: 'a@b.fr', password: 'secret', cabinetName: 'Cabinet Martin' } as never);
+
+      // alors
+      expect(store.verificationEmailSent()).toBe(true);
+      expect(auth.completeSignUp).toHaveBeenCalledWith('Cabinet Martin');
+
+      // quand
+      completed.next();
+
+      // alors
+      expect(store.verificationEmailSent()).toBe(false);
+      expect(router.navigateByUrl).toHaveBeenCalledWith('/espace');
+    });
+
+    it('doit afficher son message pour une erreur Firebase Auth et pour une erreur du serveur quand l’inscription échoue', () => {
+      // étant donné
+      const store = create();
+      auth.signUp.mockReturnValueOnce(throwError(() => ({ code: 'auth/email-already-in-use' })));
+
+      // quand
+      store.signUp({ email: 'a@b.fr', password: 'secret', cabinetName: 'X' } as never);
+
+      // alors
+      expect(store.error()).toBe('Un compte existe déjà avec cet email.');
+
+      // quand
+      auth.completeSignUp.mockReturnValueOnce(throwError(() => ({ code: 'functions/unavailable' })));
+      store.signUp({ email: 'a@b.fr', password: 'secret', cabinetName: 'X' } as never);
+
+      // alors
+      expect(store.error()).toBe('Le service est momentanément indisponible. Réessayez.');
+      expect(store.verificationEmailSent()).toBe(false);
+    });
+
+    it('doit le déconnecter sans rien fermer quand il n’a pas de session ouverte', () => {
+      // étant donné
+      const store = create(null);
+
+      // quand
+      store.signOut();
+
+      // alors
+      expect(session.close).not.toHaveBeenCalled();
+      expect(auth.signOut).toHaveBeenCalled();
+    });
+
+    it('doit envoyer l’email de mot de passe oublié, puis remettre les indicateurs à zéro', () => {
+      // étant donné
+      const store = create();
+
+      // quand
+      store.sendPasswordReset('a@b.fr');
+
+      // alors
+      expect(auth.sendPasswordReset).toHaveBeenCalledWith('a@b.fr');
+      expect(store.resetEmailSent()).toBe(true);
+
+      // quand
+      store.resetStatus();
+
+      // alors
+      expect(store.resetEmailSent()).toBe(false);
+      expect(store.requestStatus()).toBe('idle');
+    });
+  });
+
+  it("doit être prêt sans ouvrir de session quand le compte n'a pas de cabinet (inscription interrompue)", () => {
+    // quand
+    const store = create({ ...MEMBER, cabinetId: null });
+
+    // alors
+    expect(session.open).not.toHaveBeenCalled();
+    expect(store.ready()).toBe(true);
+  });
+
+  describe('étant donné un membre de cabinet qui se connecte', () => {
+    it('doit ouvrir la session de cet appareil, puis devenir prêt', () => {
+      // étant donné
       const opened = new Subject<unknown>();
       const store = create(null);
       session.open.mockReturnValue(opened);
+
+      // quand
       user$.next(MEMBER);
 
+      // alors
       expect(store.cabinetId()).toBe('c1');
       expect(store.role()).toBe('admin');
       expect(store.sessionStatus()).toBe('opening');
       expect(store.ready()).toBe(false);
 
+      // quand
       opened.next({});
+
+      // alors
       expect(store.sessionStatus()).toBe('open');
       expect(store.ready()).toBe(true);
     });
 
-    it('compte sans cabinet (inscription interrompue) : pas de session à ouvrir', () => {
-      const store = create({ ...MEMBER, cabinetId: null });
-      expect(session.open).not.toHaveBeenCalled();
-      expect(store.ready()).toBe(true);
-    });
-  });
-
-  describe('un seul appareil par utilisateur', () => {
-    it('appareil non autorisé : déconnexion et écran dédié', () => {
+    it("doit le déconnecter et ouvrir l'écran dédié quand l'appareil n'est pas autorisé", () => {
+      // étant donné
       const store = create(null);
       session.open.mockReturnValue(throwError(() => ({ code: 'functions/permission-denied', message: 'x', details: { reason: 'device_not_authorized' } })));
+
+      // quand
       user$.next(MEMBER);
 
+      // alors
       expect(store.sessionStatus()).toBe('none');
       expect(store.sessionIssue()).toBe('device_not_authorized');
       expect(auth.signOut).toHaveBeenCalled();
       expect(router.navigateByUrl).toHaveBeenCalledWith('/appareil-non-autorise');
     });
 
-    it('autre refus à l’ouverture : retour à la connexion avec le message', () => {
+    it('doit revenir à la connexion avec le message quand l’ouverture est refusée pour une autre raison', () => {
+      // étant donné
       const store = create(null);
       session.open.mockReturnValue(throwError(() => ({ code: 'functions/internal' })));
+
+      // quand
       user$.next(MEMBER);
 
+      // alors
       expect(store.sessionIssue()).toBeNull();
       expect(store.sessionNotice()).toBeTruthy();
       expect(router.navigateByUrl).toHaveBeenCalledWith('/connexion');
     });
+  });
 
-    it('session reprise par un autre appareil : déconnexion, écran « session ouverte ailleurs »', () => {
+  describe('étant donné un membre de cabinet avec sa session ouverte sur cet appareil', () => {
+    it('doit le déconnecter et ouvrir l’écran « session ouverte ailleurs » quand un autre appareil reprend la session', () => {
+      // étant donné
       const store = create(MEMBER);
       expect(store.sessionStatus()).toBe('open');
       expect(session.watchActiveSession).toHaveBeenCalledWith('c1', 'u1');
 
+      // quand
       // Ancien état du cache (avant notre connexion) : ignoré.
       activeSession.next({ authTime: 500 } as Session);
+
+      // alors
       expect(store.sessionStatus()).toBe('open');
+
+      // quand
       // Notre session devient visible, puis un autre appareil la remplace.
       activeSession.next({ authTime: 1000 } as Session);
+
+      // alors
       expect(store.sessionStatus()).toBe('open');
+
+      // quand
       activeSession.next({ authTime: 2000 } as Session);
 
+      // alors
       expect(store.sessionStatus()).toBe('none');
       expect(store.sessionIssue()).toBe('session_replaced');
       expect(router.navigateByUrl).toHaveBeenCalledWith('/session-ouverte-ailleurs');
     });
 
-    it('un appel refusé car la session est fermée déconnecte cet appareil', () => {
+    it('doit déconnecter cet appareil quand un appel est refusé car la session est fermée', () => {
+      // étant donné
       const store = create(MEMBER);
+
+      // quand
       sessionClosed.next();
+
+      // alors
       expect(store.sessionIssue()).toBe('session_replaced');
       expect(auth.signOut).toHaveBeenCalled();
     });
 
-    it("signal de vie aussitôt la session ouverte, puis toutes les 30 secondes ; une erreur ne coupe pas le suivi", () => {
+    it('doit envoyer un signal de vie aussitôt, puis toutes les 30 secondes, sans couper le suivi sur une erreur', () => {
+      // étant donné
       vi.useFakeTimers();
+
+      // quand
       create(MEMBER);
+
+      // alors
       expect(session.heartbeat).toHaveBeenCalledTimes(1);
       expect(session.heartbeat).toHaveBeenCalledWith('c1', 'u1');
 
+      // quand
       session.heartbeat.mockReturnValueOnce(throwError(() => new Error('hors ligne')));
       vi.advanceTimersByTime(30_000);
       vi.advanceTimersByTime(30_000);
+
+      // alors
       expect(session.heartbeat).toHaveBeenCalledTimes(3);
     });
-  });
 
-  describe('connexion', () => {
-    it('va à l’espace, ou à la page demandée avant la connexion (une seule fois)', () => {
-      const store = create();
-      store.signIn({ email: 'a@b.fr', password: 'secret' });
-      expect(router.navigateByUrl).toHaveBeenLastCalledWith('/espace');
-      expect(store.isFulfilled()).toBe(true);
-
-      store.setRedirectUrl('/invitation?code=abc');
-      store.signIn({ email: 'a@b.fr', password: 'secret' });
-      expect(router.navigateByUrl).toHaveBeenLastCalledWith('/invitation?code=abc');
-      expect(store.redirectUrl()).toBeNull();
-    });
-
-    it("n'accepte qu'une page interne comme retour après connexion", () => {
-      const store = create();
-      for (const url of ['https://pirate.example', '//pirate.example', 'javascript:alert(1)']) {
-        store.setRedirectUrl(url);
-        expect(store.redirectUrl()).toBeNull();
-      }
-    });
-
-    it('identifiants refusés : message lisible, sans révéler si le compte existe', () => {
-      const store = create();
-      auth.signIn.mockReturnValue(throwError(() => ({ code: 'auth/user-not-found' })));
-      store.signIn({ email: 'a@b.fr', password: 'x' });
-      expect(store.error()).toBe('Email ou mot de passe incorrect.');
-      expect(router.navigateByUrl).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('inscription', () => {
-    it('lien de vérification envoyé, puis espace ouvert une fois le cabinet créé', () => {
-      const store = create();
-      const completed = new Subject<void>();
-      auth.completeSignUp.mockReturnValue(completed);
-      store.signUp({ email: 'a@b.fr', password: 'secret', cabinetName: 'Cabinet Martin' } as never);
-
-      expect(store.verificationEmailSent()).toBe(true);
-      expect(auth.completeSignUp).toHaveBeenCalledWith('Cabinet Martin');
-      completed.next();
-      expect(store.verificationEmailSent()).toBe(false);
-      expect(router.navigateByUrl).toHaveBeenCalledWith('/espace');
-    });
-
-    it('erreur Firebase Auth ou erreur du serveur : chacune avec son message', () => {
-      const store = create();
-      auth.signUp.mockReturnValueOnce(throwError(() => ({ code: 'auth/email-already-in-use' })));
-      store.signUp({ email: 'a@b.fr', password: 'secret', cabinetName: 'X' } as never);
-      expect(store.error()).toBe('Un compte existe déjà avec cet email.');
-
-      auth.completeSignUp.mockReturnValueOnce(throwError(() => ({ code: 'functions/unavailable' })));
-      store.signUp({ email: 'a@b.fr', password: 'secret', cabinetName: 'X' } as never);
-      expect(store.error()).toBe('Le service est momentanément indisponible. Réessayez.');
-      expect(store.verificationEmailSent()).toBe(false);
-    });
-  });
-
-  describe('déconnexion', () => {
-    it('ferme la session de cet appareil puis revient à l’accueil', () => {
+    it('doit fermer la session de cet appareil puis revenir à l’accueil quand il se déconnecte', () => {
+      // étant donné
       const store = create(MEMBER);
+
+      // quand
       store.signOut();
+
+      // alors
       expect(session.close).toHaveBeenCalled();
       expect(auth.signOut).toHaveBeenCalled();
       expect(store.sessionStatus()).toBe('none');
       expect(router.navigateByUrl).toHaveBeenCalledWith('/');
     });
-
-    it('sans session ouverte : rien à fermer', () => {
-      const store = create(null);
-      store.signOut();
-      expect(session.close).not.toHaveBeenCalled();
-      expect(auth.signOut).toHaveBeenCalled();
-    });
-  });
-
-  it('mot de passe oublié : email envoyé, et remise à zéro des indicateurs', () => {
-    const store = create();
-    store.sendPasswordReset('a@b.fr');
-    expect(auth.sendPasswordReset).toHaveBeenCalledWith('a@b.fr');
-    expect(store.resetEmailSent()).toBe(true);
-
-    store.resetStatus();
-    expect(store.resetEmailSent()).toBe(false);
-    expect(store.requestStatus()).toBe('idle');
   });
 });

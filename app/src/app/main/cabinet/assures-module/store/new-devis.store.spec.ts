@@ -29,69 +29,100 @@ describe('NewDevisStore', () => {
   });
 
   describe('produit', () => {
-    it('propose les produits actifs du cabinet, l’auto présélectionné', () => {
+    it('doit proposer les produits actifs du cabinet, l’auto présélectionné', () => {
+      // alors
       expect(store.availableProducts().map((p) => p.id)).toEqual(['mrh', 'auto']);
       expect(store.productId()).toBe('auto');
     });
 
-    it('garde le choix du courtier', () => {
+    it('doit garder le choix du courtier', () => {
+      // quand
       store.chooseProduct('mrh');
 
+      // alors
       expect(store.productId()).toBe('mrh');
     });
 
-    it("sans auto, présélectionne le seul produit disponible, sinon n'impose rien", () => {
+    it('doit présélectionner le seul produit disponible quand l’auto ne l’est pas', () => {
+      // quand
       cabinet.set({ enabledProducts: ['mrh'] } as Cabinet);
-      expect(store.productId()).toBe('mrh');
 
+      // alors
+      expect(store.productId()).toBe('mrh');
+    });
+
+    it("doit ne rien imposer quand plusieurs produits sont disponibles sans l'auto", () => {
+      // quand
       products$.next([product('mrh'), product('sante')]);
       cabinet.set(null);
+
+      // alors
       expect(store.productId()).toBeNull();
     });
 
-    it('un choix devenu indisponible (désactivé par l’admin) ne compte plus', () => {
+    it('doit ne plus compter un choix devenu indisponible (désactivé par l’admin)', () => {
+      // étant donné
       store.chooseProduct('mrh');
+
+      // quand
       cabinet.set({ enabledProducts: ['auto'] } as Cabinet);
 
+      // alors
       expect(store.productId()).toBe('auto');
     });
 
-    it("affiche l'erreur de lecture du catalogue", () => {
+    it("doit afficher l'erreur de lecture du catalogue", () => {
+      // quand
       products$.error({ code: 'permission-denied', message: 'Missing permissions.' });
 
+      // alors
       expect(store.error()).toContain('droits');
     });
   });
 
   describe('dossier du devis', () => {
-    it('crée le dossier du client avec le produit retenu', () => {
+    it('doit créer le dossier du client avec le produit retenu', () => {
+      // quand
       store.start('a1');
 
+      // alors
       expect(create).toHaveBeenCalledExactlyOnceWith('a1', 'auto');
       expect(store.dossierId()).toBe('d1');
       expect(store.starting()).toBe(false);
     });
 
-    it('ignore un second appel pendant la création', () => {
+    it('doit ignorer un second appel pendant la création', () => {
+      // étant donné
       create.mockReturnValueOnce(new Subject());
+
+      // quand
       store.start('a1');
       store.start('a1');
 
+      // alors
       expect(create).toHaveBeenCalledOnce();
       expect(store.starting()).toBe(true);
     });
 
-    it('sans produit, ne crée rien', () => {
+    it('doit ne rien créer sans produit', () => {
+      // étant donné
       products$.next([]);
+
+      // quand
       store.start('a1');
 
+      // alors
       expect(create).not.toHaveBeenCalled();
     });
 
-    it('affiche le refus du serveur', () => {
+    it('doit afficher le refus du serveur', () => {
+      // étant donné
       create.mockReturnValueOnce(throwError(() => ({ code: 'functions/failed-precondition', message: "Ce produit n'est pas activé pour votre cabinet." })));
+
+      // quand
       store.start('a1');
 
+      // alors
       expect(store.error()).toBe("Ce produit n'est pas activé pour votre cabinet.");
       expect(store.dossierId()).toBeNull();
       expect(store.starting()).toBe(false);

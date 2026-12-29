@@ -21,14 +21,20 @@ describe('SessionIssueContainerComponent', () => {
     return page.elementLocator(fixture.nativeElement);
   }
 
-  it("affiche l'écran prévu par la route, avec la précision du store", async () => {
+  it("doit afficher l'écran prévu par la route, avec la précision du store", async () => {
+    // étant donné
     const root = await open('device_not_authorized', 'Compte lié à un autre poste.');
+
+    // alors
     await expect.element(root.getByRole('heading', { name: 'Appareil non autorisé' })).toBeVisible();
     await expect.element(root.getByText('Compte lié à un autre poste.')).toBeVisible();
   });
 
-  it('session ouverte ailleurs', async () => {
+  it('doit afficher « Session ouverte ailleurs » quand la route le prévoit', async () => {
+    // étant donné
     const root = await open('session_replaced', null);
+
+    // alors
     await expect.element(root.getByRole('heading', { name: 'Session ouverte ailleurs' })).toBeVisible();
   });
 });

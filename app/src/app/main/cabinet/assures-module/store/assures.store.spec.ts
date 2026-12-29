@@ -84,225 +84,315 @@ describe('AssuresStore', () => {
   afterEach(() => vi.useRealTimers());
 
   describe('liste', () => {
-    it('lit la première tranche, triée par nom', () => {
+    it('doit lire la première tranche, triée par nom', () => {
+      // alors
       expect(service.watchAssuresPage).toHaveBeenCalledExactlyOnceWith('c1', PAGE_SIZE, 'name');
       expect(store.total()).toBe(2);
       expect(store.loaded()).toBe(true);
       expect(store.hasFilters()).toBe(false);
     });
 
-    it('filtre par type de client', () => {
+    it('doit filtrer par type de client', () => {
+      // quand
       store.setFilters({ type: 'pro' });
 
+      // alors
       expect(store.filtered().map((a) => a.id)).toEqual(['a2']);
       expect(store.hasFilters()).toBe(true);
     });
 
-    it("changer d'ordre relit depuis la première tranche ; effacer les filtres revient au tri par nom", () => {
+    it("doit relire depuis la première tranche quand l'ordre change, puis revenir au tri par nom quand les filtres sont effacés", () => {
+      // quand
       store.loadMore();
       store.setFilters({ sort: 'recent' });
       TestBed.tick();
 
+      // alors
       expect(store.limit()).toBe(PAGE_SIZE);
       expect(service.watchAssuresPage).toHaveBeenLastCalledWith('c1', PAGE_SIZE, 'recent');
 
+      // quand
       store.setQuery('x');
       store.clearFilters();
       TestBed.tick();
 
+      // alors
       expect(store.query()).toBe('');
       expect(service.watchAssuresPage).toHaveBeenLastCalledWith('c1', PAGE_SIZE, 'name');
     });
 
-    it('changer seulement le type ne relit pas la liste', () => {
+    it('doit ne pas relire la liste quand seul le type change', () => {
+      // quand
       store.setFilters({ type: 'pro' });
       store.clearFilters();
       TestBed.tick();
 
+      // alors
       expect(service.watchAssuresPage).toHaveBeenCalledOnce();
     });
 
-    it('demande une tranche de plus en fin de défilement, une seule fois tant qu’elle n’est pas arrivée', () => {
+    it('doit demander une tranche de plus en fin de défilement, une seule fois tant qu’elle n’est pas arrivée', () => {
+      // quand
       store.loadMore();
       store.loadMore();
       TestBed.tick();
 
+      // alors
       expect(store.limit()).toBe(2 * PAGE_SIZE);
       expect(service.watchAssuresPage).toHaveBeenLastCalledWith('c1', 2 * PAGE_SIZE, 'name');
       expect(store.loadingMore()).toBe(false);
     });
 
-    it("une tranche refusée affiche l'erreur", () => {
+    it("doit afficher l'erreur quand une tranche est refusée", () => {
+      // quand
       page$.error({ code: 'permission-denied', message: 'Missing permissions.' });
 
+      // alors
       expect(store.error()).toContain('droits');
       expect(store.loaded()).toBe(true);
     });
   });
 
   describe('recherche', () => {
-    it("cherche dans tout le portefeuille après la frappe, puis ajoute les clients chargés qu'il n'a pas renvoyés", async () => {
+    it("doit chercher dans tout le portefeuille après la frappe, puis ajouter les clients chargés qu'il n'a pas renvoyés", async () => {
+      // quand
       store.setQuery('dupont');
       await wait(300);
 
+      // alors
       expect(service.search).toHaveBeenCalledExactlyOnceWith('dupont');
       expect(service.watchAssuresByIds).toHaveBeenCalledWith('c1', ['a9', 'a1']);
       expect(store.filtered().map((a) => a.id)).toEqual(['a9', 'a1', 'a2']);
       expect(store.searching()).toBe(false);
     });
 
-    it('pas de recherche serveur sous 2 caractères', async () => {
+    it('doit ne pas chercher côté serveur sous 2 caractères', async () => {
+      // quand
       store.setQuery('d');
       await wait(300);
 
+      // alors
       expect(service.search).not.toHaveBeenCalled();
       expect(store.searchResults()).toBeNull();
     });
 
-    it('pas de tranche supplémentaire pendant une recherche (elle couvre déjà tout)', async () => {
+    it('doit ne pas demander de tranche supplémentaire pendant une recherche (elle couvre déjà tout)', async () => {
+      // étant donné
       store.setQuery('dupont');
       await wait(300);
+
+      // quand
       store.loadMore();
 
+      // alors
       expect(store.limit()).toBe(PAGE_SIZE);
     });
 
-    it('service indisponible : recherche dans les clients chargés', async () => {
+    it('doit chercher dans les clients chargés quand le service est indisponible', async () => {
+      // étant donné
       service.search.mockReturnValue(throwError(() => new Error('down')));
+
+      // quand
       store.setQuery('acme');
       await wait(300);
 
+      // alors
       expect(store.searchResults()).toBeNull();
       expect(store.filtered().map((a) => a.id)).toEqual(['a2']);
     });
   });
 
   describe('fiche ouverte', () => {
-    it('lit le client et ses dossiers', () => {
+    it('doit lire le client et ses dossiers', () => {
+      // quand
       store.select('a1');
       TestBed.tick();
 
+      // alors
       expect(service.watchAssure).toHaveBeenCalledWith('c1', 'a1');
       expect(store.selected()?.id).toBe('a1');
       expect(store.dossiers()).toHaveLength(1);
     });
 
-    it('un client dans la corbeille ne s’affiche pas', () => {
+    it('doit ne pas afficher un client qui est dans la corbeille', () => {
+      // étant donné
       service.watchAssure.mockReturnValueOnce(of(assure('a1', { deletedAt: { toMillis: () => 1 } } as Partial<Assure>)));
+
+      // quand
       store.select('a1');
       TestBed.tick();
 
+      // alors
       expect(store.selected()).toBeNull();
     });
 
-    it('resélectionner le même client garde ses dossiers', () => {
+    it('doit garder les dossiers quand le même client est resélectionné', () => {
+      // étant donné
       store.select('a1');
       TestBed.tick();
+
+      // quand
       store.select('a1');
 
+      // alors
       expect(store.dossiers()).toHaveLength(1);
     });
 
-    it("une lecture refusée affiche l'erreur", () => {
+    it("doit afficher l'erreur quand la lecture est refusée", () => {
+      // étant donné
       service.watchAssure.mockReturnValueOnce(throwError(() => ({ code: 'permission-denied', message: 'x' })));
       service.watchDossiersOf.mockReturnValueOnce(throwError(() => ({ code: 'permission-denied', message: 'x' })));
+
+      // quand
       store.select('a1');
       TestBed.tick();
 
+      // alors
       expect(store.error()).toContain('droits');
     });
 
-    it('écoute les pièces du client, les vide sans client', () => {
+    it('doit écouter les pièces du client, et les vider sans client', () => {
+      // étant donné
       const selection = signal<{ cabinetId: string | null; assureId: string | null }>({ cabinetId: 'c1', assureId: 'a1' });
+
+      // quand
       store.listenDocuments(selection);
       TestBed.tick();
+
+      // alors
       expect(store.documents()).toHaveLength(1);
 
+      // quand
       selection.set({ cabinetId: 'c1', assureId: null });
       TestBed.tick();
+
+      // alors
       expect(store.documents()).toEqual([]);
     });
 
-    it('ouvre une pièce dans un nouvel onglet', () => {
+    it('doit ouvrir une pièce dans un nouvel onglet', () => {
+      // étant donné
       const open = vi.spyOn(window, 'open').mockReturnValue(null);
+
+      // quand
       store.openDocument({ id: 'p1', storagePath: 'p/cin.pdf' } as AssureDocument);
 
+      // alors
       expect(open).toHaveBeenCalledExactlyOnceWith('https://storage.test/p/cin.pdf', '_blank', 'noopener');
       open.mockRestore();
     });
   });
 
   describe('création et modification', () => {
-    it('crée le client avec les données nettoyées du formulaire', () => {
+    it('doit créer le client avec les données nettoyées du formulaire', () => {
+      // quand
       store.create(FORM);
 
+      // alors
       expect(service.create).toHaveBeenCalledOnce();
       expect(service.create.mock.calls[0][0]).toMatchObject({ firstName: 'Jean', email: 'jean@test.fr', companyName: null });
       expect(store.createdId()).toBe('a9');
       expect(store.successMessage()).toBe('Client créé.');
     });
 
-    it('refuse la création sans cabinet actif', () => {
+    it('doit refuser la création sans cabinet actif', () => {
+      // étant donné
       cabinetId.set(null);
+
+      // quand
       store.create(FORM);
 
+      // alors
       expect(service.create).not.toHaveBeenCalled();
       expect(store.error()).toContain('Aucun cabinet actif');
     });
 
-    it('ignore un double clic pendant la création', () => {
+    it('doit ignorer un double clic pendant la création', () => {
+      // étant donné
       service.create.mockReturnValueOnce(new Subject());
+
+      // quand
       store.create(FORM);
       store.create(FORM);
 
+      // alors
       expect(service.create).toHaveBeenCalledOnce();
     });
 
-    it('affiche le refus du serveur (doublon bloquant)', () => {
+    it('doit afficher le refus du serveur (doublon bloquant)', () => {
+      // étant donné
       service.create.mockReturnValueOnce(throwError(() => ({ code: 'functions/already-exists', message: 'Ce client existe déjà.' })));
+
+      // quand
       store.create(FORM);
 
+      // alors
       expect(store.error()).toBeTruthy();
       expect(store.createdId()).toBeNull();
     });
 
-    it('enregistre la fiche modifiée', () => {
+    it('doit enregistrer la fiche modifiée, puis effacer le message', () => {
+      // quand
       store.update({ id: 'a1', form: FORM });
 
+      // alors
       expect(service.update).toHaveBeenCalledWith('a1', expect.objectContaining({ lastName: 'Dupont' }));
       expect(store.successMessage()).toBe('Fiche enregistrée.');
 
+      // quand
       store.clearMessage();
+
+      // alors
       expect(store.successMessage()).toBeNull();
     });
 
-    it('refuse la modification sans cabinet actif, affiche le refus du serveur', () => {
+    it('doit refuser la modification sans cabinet actif', () => {
+      // étant donné
       cabinetId.set(null);
-      store.update({ id: 'a1', form: FORM });
-      expect(store.error()).toContain('Aucun cabinet actif');
 
-      cabinetId.set('c1');
-      service.update.mockReturnValueOnce(throwError(() => ({ code: 'functions/invalid-argument', message: 'Email invalide.' })));
+      // quand
       store.update({ id: 'a1', form: FORM });
+
+      // alors
+      expect(store.error()).toContain('Aucun cabinet actif');
+    });
+
+    it('doit afficher le refus du serveur à la modification', () => {
+      // étant donné
+      service.update.mockReturnValueOnce(throwError(() => ({ code: 'functions/invalid-argument', message: 'Email invalide.' })));
+
+      // quand
+      store.update({ id: 'a1', form: FORM });
+
+      // alors
       expect(store.error()).toBe('Email invalide.');
     });
 
-    it('met le client à la corbeille', () => {
+    it('doit mettre le client à la corbeille, puis repartir d’un état propre', () => {
+      // quand
       store.remove('a1');
 
+      // alors
       expect(service.remove).toHaveBeenCalledExactlyOnceWith('a1');
       expect(store.deleted()).toBe(true);
       expect(store.successMessage()).toBe('Client placé dans la corbeille.');
 
+      // quand
       store.resetStatus();
+
+      // alors
       expect(store.deleted()).toBe(false);
       expect(store.requestStatus()).toBe('idle');
     });
 
-    it("affiche l'échec de la mise à la corbeille", () => {
+    it("doit afficher l'échec de la mise à la corbeille", () => {
+      // étant donné
       service.remove.mockReturnValueOnce(throwError(() => ({ code: 'functions/permission-denied', message: 'Réservé.' })));
+
+      // quand
       store.remove('a1');
 
+      // alors
       expect(store.deleted()).toBe(false);
       expect(store.error()).toBe('Réservé.');
     });
@@ -311,34 +401,44 @@ describe('AssuresStore', () => {
   describe('pièces lues à la création', () => {
     const piece = (fileName: string) => ({ type: 'cin' as const, storagePath: `imports/${fileName}`, fileName, values: {} });
 
-    it('range toutes les pièces avec le nouveau client', () => {
+    it('doit ranger toutes les pièces avec le nouveau client', () => {
+      // quand
       store.attachPieces({ assureId: 'a9', pieces: [piece('cin.pdf'), piece('kbis.pdf')] });
 
+      // alors
       expect(service.attachPiece).toHaveBeenCalledTimes(2);
       expect(service.attachPiece).toHaveBeenCalledWith({ assureId: 'a9', ...piece('cin.pdf') });
       expect(store.piecesAttachResult()).toBe('ok');
     });
 
-    it("un échec n'empêche pas les autres pièces, et le résultat le signale", () => {
+    it('doit ranger les autres pièces malgré un échec, et le signaler dans le résultat', () => {
+      // étant donné
       service.attachPiece.mockReturnValueOnce(throwError(() => new Error('refus')));
+
+      // quand
       store.attachPieces({ assureId: 'a9', pieces: [piece('cin.pdf'), piece('kbis.pdf')] });
 
+      // alors
       expect(service.attachPiece).toHaveBeenCalledTimes(2);
       expect(store.piecesAttachResult()).toBe('partial');
     });
   });
 
   describe('doublons', () => {
-    it('vérifie côté serveur 400 ms après la frappe, avec le nom du client déjà chargé ou lu une fois', async () => {
+    it('doit vérifier côté serveur 400 ms après la frappe, avec le nom du client déjà chargé ou lu une fois', async () => {
+      // étant donné
       service.verifyDuplicates.mockReturnValue(
         of([
           { id: 'a1', reasons: ['email'], deleted: false },
           { id: 'a7', reasons: ['nom_naissance'], deleted: true },
         ]),
       );
+
+      // quand
       store.checkDuplicates({ candidate: { lastName: ' Dupont ', email: '', firstName: 'Jean' }, excludeId: 'a3' });
       await wait(400);
 
+      // alors
       expect(service.verifyDuplicates).toHaveBeenCalledExactlyOnceWith({
         firstName: 'Jean',
         lastName: 'Dupont',
@@ -354,30 +454,41 @@ describe('AssuresStore', () => {
         { id: 'a7', reasons: ['nom_naissance'], deleted: true, name: 'Jean Dupont-a7' },
       ]);
 
+      // quand
       store.clearDuplicates();
+
+      // alors
       expect(store.duplicates()).toEqual([]);
     });
 
-    it('sans critère de comparaison, ne demande rien', async () => {
+    it('doit ne rien demander sans critère de comparaison', async () => {
+      // quand
       store.checkDuplicates({ candidate: { firstName: 'Jean' } });
       await wait(400);
 
+      // alors
       expect(service.verifyDuplicates).not.toHaveBeenCalled();
       expect(store.duplicates()).toEqual([]);
     });
 
-    it('serveur injoignable : compare avec les clients chargés', async () => {
+    it('doit comparer avec les clients chargés quand le serveur est injoignable', async () => {
+      // étant donné
       service.verifyDuplicates.mockReturnValue(throwError(() => new Error('down')));
+
+      // quand
       store.checkDuplicates({ candidate: { email: 'a1@test.fr' } });
       await wait(400);
 
+      // alors
       expect(store.duplicates().map((d) => d.id)).toEqual(['a1']);
     });
 
-    it('aucun doublon trouvé : liste vide', async () => {
+    it('doit rendre une liste vide quand aucun doublon n’est trouvé', async () => {
+      // quand
       store.checkDuplicates({ candidate: { email: 'nouveau@test.fr' } });
       await wait(400);
 
+      // alors
       expect(store.duplicates()).toEqual([]);
     });
   });

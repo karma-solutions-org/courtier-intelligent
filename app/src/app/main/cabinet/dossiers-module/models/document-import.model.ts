@@ -12,7 +12,8 @@ export interface PickedDocumentFile {
 
 /** Valeurs lues par l'IA sur un document, proposées champ par champ avant d'être appliquées au dossier. */
 export interface OcrProposal {
-  documentId: string;
+  /** `null` : valeurs de plusieurs documents, à confirmer. */
+  documentId: string | null;
   fields: OcrField[];
 }
 

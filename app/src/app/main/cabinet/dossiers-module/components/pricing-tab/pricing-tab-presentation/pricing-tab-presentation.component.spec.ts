@@ -23,13 +23,19 @@ function render(inputs: { canPrice?: boolean; extensionMissing?: boolean; launch
 const BUTTON = { name: /Tarifer sur tous les extranets/ };
 
 describe('PricingTabPresentationComponent', () => {
-  it('propose de tarifer partout dès 2 assureurs à lancer, avec leur nombre', async () => {
+  it('doit proposer de tarifer partout dès 2 assureurs à lancer, avec leur nombre, et lancer quand le courtier clique', async () => {
+    // étant donné
     const { root, launchAll } = render({ launchableCount: 3 });
 
+    // alors
     const button = root.getByRole('button', BUTTON);
     await expect.element(button).toBeVisible();
     expect(button.element().textContent).toContain('Tarifer sur tous les extranets (3)');
+
+    // quand
     await button.click();
+
+    // alors
     expect(launchAll).toHaveBeenCalledOnce();
   });
 
@@ -37,23 +43,29 @@ describe('PricingTabPresentationComponent', () => {
     ['un seul assureur à lancer', { launchableCount: 1 }],
     ['extension absente', { launchableCount: 3, extensionMissing: true }],
     ['couverture pas encore validée', { launchableCount: 3, canPrice: false }],
-  ])('pas de bouton : %s', async (_case, inputs) => {
+  ])('doit ne pas proposer le bouton : %s', async (_case, inputs) => {
+    // étant donné
     const { root } = render(inputs);
 
+    // alors
     await expect.element(root.getByRole('button', BUTTON)).not.toBeInTheDocument();
   });
 
-  it('bouton grisé pendant le lancement', async () => {
+  it('doit griser le bouton pendant le lancement', async () => {
+    // étant donné
     const { root } = render({ launchableCount: 3, launchingAll: true });
 
+    // alors
     await expect.element(root.getByRole('button', BUTTON)).toBeDisabled();
   });
 
-  it("affiche l'avancement : tarifs obtenus sur le total, et le détail non nul", async () => {
+  it("doit afficher l'avancement : tarifs obtenus sur le total, et le détail non nul", async () => {
+    // étant donné
     const { root } = render({
       summary: { total: 3, obtained: 2, toReview: 2, inProgress: 1, needsAction: 0, failed: 0 },
     });
 
+    // alors
     const status = root.getByRole('status');
     await expect.element(status).toBeVisible();
     const text = status.element().textContent ?? '';
@@ -62,9 +74,11 @@ describe('PricingTabPresentationComponent', () => {
     expect(text).not.toContain('échec');
   });
 
-  it("rien de lancé : pas de bandeau d'avancement", async () => {
+  it("doit ne pas afficher de bandeau d'avancement quand rien n'est lancé", async () => {
+    // étant donné
     const { root } = render({ summary: null });
 
+    // alors
     await expect.element(root.getByText(/tarifs? obtenus?/)).not.toBeInTheDocument();
   });
 });

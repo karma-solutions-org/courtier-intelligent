@@ -26,33 +26,60 @@ describe('SansSuiteDialogPresentationComponent', () => {
     };
   }
 
-  it('affiche la référence du dossier et prévient que la clôture est définitive', async () => {
+  it('doit afficher la référence du dossier et prévenir que la clôture est définitive', async () => {
+    // étant donné
     const { root } = open();
+
+    // alors
     await expect.element(root.getByRole('heading', { name: 'Classer sans suite · AUTO-2026-0042' })).toBeVisible();
     await expect.element(root.getByText(/clos définitivement/)).toBeVisible();
   });
 
-  it('sans référence : titre seul', async () => {
+  it('doit afficher le titre seul sans référence', async () => {
+    // étant donné
     const { root } = open(null);
+
+    // alors
     await expect.element(root.getByRole('heading', { name: 'Classer sans suite' })).toBeVisible();
   });
 
-  it('motif obligatoire (des espaces ne suffisent pas)', async () => {
+  it('doit exiger un motif (des espaces ne suffisent pas)', async () => {
+    // étant donné
     const { motif, confirm } = open();
+
+    // alors
     await expect.element(confirm).toBeDisabled();
+
+    // quand
     await motif.fill('    ');
+
+    // alors
     await expect.element(confirm).toBeDisabled();
+
+    // quand
     await motif.fill('Client parti à la concurrence');
+
+    // alors
     await expect.element(confirm).toBeEnabled();
   });
 
-  it('renvoie le motif sans les espaces autour, et compte les caractères (500 max)', async () => {
+  it('doit compter les caractères (500 max) et renvoyer le motif sans les espaces autour quand le courtier confirme', async () => {
+    // étant donné
     const { root, motif, confirm } = open();
+
+    // alors
     await expect.element(motif).toHaveAttribute('maxlength', '500');
+
+    // quand
     await motif.fill('  Tarif trop élevé  ');
+
+    // alors
     await expect.element(root.getByText('20 / 500')).toBeVisible();
+
+    // quand
     await confirm.click();
 
+    // alors
     expect(close).toHaveBeenCalledWith('Tarif trop élevé');
   });
 });

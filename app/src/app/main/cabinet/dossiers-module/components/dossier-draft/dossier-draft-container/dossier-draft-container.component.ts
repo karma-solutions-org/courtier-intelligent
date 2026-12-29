@@ -172,7 +172,7 @@ export class DossierDraftContainerComponent implements OnInit, OnDestroy, HasUns
       return;
     }
     this.showMissing.set(false);
-    this.store.selectInsurers(this.checkedInsurers());
+    this.store.chooseInsurers(this.checkedInsurers());
     this.store.goToSection(0);
     this.view.set(this._prefilled ? 'questionnaire' : 'documents');
   }

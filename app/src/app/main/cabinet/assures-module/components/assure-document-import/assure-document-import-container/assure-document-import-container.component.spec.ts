@@ -49,32 +49,45 @@ describe('AssureDocumentImportContainerComponent', () => {
     return { fixture, view, read };
   }
 
-  it('transmet l’état du store à l’affichage', async () => {
+  it('doit transmettre l’état du store à l’affichage', async () => {
+    // étant donné
     const { view } = await setup();
+
+    // alors
     expect(view.busy()).toBe(true);
     expect(view.canImport()).toBe(true);
     expect(view.done()).toBe('2 champ(s) rempli(s).');
     expect(view.error()).toBe('Envoi impossible.');
   });
 
-  it('choix, type, retrait et lecture passent au store', async () => {
+  it('doit passer au store le choix, le type, le retrait et la lecture', async () => {
+    // étant donné
     const { view } = await setup();
+
+    // quand
     view.filesPicked.emit(null);
     view.typeChanged.emit({ id: 3, type: 'kbis' });
     view.removed.emit(3);
     view.importRequested.emit();
+
+    // alors
     expect(store.pick).toHaveBeenCalledWith(null);
     expect(store.setType).toHaveBeenCalledWith(3, 'kbis');
     expect(store.remove).toHaveBeenCalledWith(3);
     expect(store.read).toHaveBeenCalled();
   });
 
-  it('chaque pièce lue est transmise une seule fois, dans l’ordre de lecture', async () => {
+  it('doit transmettre chaque pièce lue une seule fois, dans l’ordre de lecture', async () => {
+    // étant donné
     const { fixture, read } = await setup();
     const cin = piece('cin');
     const kbis = piece('kbis');
+
+    // quand
     store.readPieces.set([cin, kbis]);
     await fixture.whenStable();
+
+    // alors
     expect(read).toEqual([cin, kbis]);
     expect(store.takeReadPieces).toHaveBeenCalledTimes(1);
   });

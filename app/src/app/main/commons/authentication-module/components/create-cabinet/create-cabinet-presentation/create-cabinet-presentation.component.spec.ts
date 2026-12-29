@@ -17,52 +17,75 @@ async function setup(inputs: Record<string, unknown>) {
 }
 
 describe('CreateCabinetPresentationComponent', () => {
-  describe('email pas encore vérifié', () => {
-    it("rappelle l'adresse et propose de renvoyer le lien", async () => {
+  describe('étant donné un email pas encore vérifié', () => {
+    it("doit rappeler l'adresse et émettre le renvoi du lien quand le courtier le demande", async () => {
+      // étant donné
       const { root, events } = await setup({ emailVerified: false });
       await expect.element(root.getByRole('heading', { name: TEXT.verifyTitle })).toBeVisible();
       await expect.element(root.getByText('lea@cabinet.fr')).toBeVisible();
       await expect.element(root.getByRole('textbox')).not.toBeInTheDocument();
 
+      // quand
       await root.getByRole('button', { name: TEXT.resend }).click();
+
+      // alors
       expect(events).toEqual(['resend']);
     });
 
-    it('lien renvoyé : le confirme', async () => {
+    it('doit confirmer le renvoi quand le lien a été renvoyé', async () => {
+      // étant donné
       const { root } = await setup({ emailVerified: false, verificationEmailSent: true });
+
+      // alors
       await expect.element(root.getByRole('status')).toHaveTextContent(TEXT.resent);
     });
   });
 
-  describe('email vérifié', () => {
-    it("reprend le nom saisi à l'inscription et crée le cabinet (sans espaces autour)", async () => {
+  describe('étant donné un email vérifié', () => {
+    it("doit reprendre le nom saisi à l'inscription et émettre le cabinet sans espaces autour quand le courtier valide", async () => {
+      // étant donné
       const { root, events } = await setup({ emailVerified: true, initialCabinetName: 'Cabinet Martin' });
       const field = root.getByRole('textbox', { name: /^Nom du cabinet/ });
       await expect.element(field).toHaveValue('Cabinet Martin');
 
+      // quand
       await field.fill('  Cabinet Martin & Fils ');
       await root.getByRole('button', { name: TEXT.submit }).click();
+
+      // alors
       expect(events).toEqual(['cabinet:Cabinet Martin & Fils']);
     });
 
-    it('nom obligatoire (des espaces ne suffisent pas)', async () => {
+    it('doit exiger le nom quand le courtier ne saisit que des espaces', async () => {
+      // étant donné
       const { root, events } = await setup({ emailVerified: true });
+
+      // quand
       await root.getByRole('textbox', { name: /^Nom du cabinet/ }).fill('   ');
       await root.getByRole('button', { name: TEXT.submit }).click();
 
+      // alors
       expect(events).toEqual([]);
       await expect.element(root.getByText(TEXT.cabinetNameRequired)).toBeVisible();
     });
 
-    it("affiche l'erreur du serveur", async () => {
+    it("doit afficher l'erreur du serveur", async () => {
+      // étant donné
       const { root } = await setup({ emailVerified: true, error: 'Vous avez déjà un cabinet.' });
+
+      // alors
       await expect.element(root.getByRole('alert')).toHaveTextContent('Vous avez déjà un cabinet.');
     });
   });
 
-  it('permet toujours de se déconnecter', async () => {
+  it('doit toujours permettre de se déconnecter', async () => {
+    // étant donné
     const { root, events } = await setup({ emailVerified: false });
+
+    // quand
     await root.getByRole('button', { name: TEXT.signOut }).click();
+
+    // alors
     expect(events).toEqual(['signOut']);
   });
 });

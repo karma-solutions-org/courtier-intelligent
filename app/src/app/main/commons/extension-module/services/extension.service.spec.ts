@@ -31,40 +31,50 @@ describe('ExtensionService', () => {
   });
 
   describe('ping', () => {
-    it("présente l'identifiant de cet appareil à l'extension", async () => {
+    it("doit présenter l'identifiant de cet appareil à l'extension", async () => {
+      // alors
       expect(await firstValueFrom(service.ping())).toEqual({ installed: true, version: '1.2.0' });
       expect(extension.ping).toHaveBeenCalledExactlyOnceWith('appareil-1');
     });
 
-    it("sans identifiant d'appareil lisible, interroge quand même l'extension", async () => {
+    it("doit interroger quand même l'extension quand l'identifiant d'appareil est illisible", async () => {
+      // étant donné
       deviceId.mockReturnValueOnce(Promise.reject(new Error('IndexedDB indisponible')));
 
+      // quand
       await firstValueFrom(service.ping());
 
+      // alors
       expect(extension.ping).toHaveBeenCalledExactlyOnceWith(undefined);
     });
   });
 
-  describe('connexion automatique', () => {
-    it("demande un jeton au serveur pour cet appareil et le transmet à l'extension", async () => {
+  describe('connect', () => {
+    it("doit demander un jeton au serveur pour cet appareil et le transmettre à l'extension", async () => {
+      // alors
       expect(await firstValueFrom(service.connect())).toEqual({ ok: true });
       expect(backend.calls).toEqual([{ name: 'sessions-emettreJetonExtension', data: { deviceId: 'appareil-1' } }]);
       expect(extension.connect).toHaveBeenCalledExactlyOnceWith('jeton', 'appareil-1');
     });
 
-    it('un refus du serveur est un résultat, jamais une erreur', async () => {
+    it('doit rendre un refus du serveur comme un résultat, jamais comme une erreur', async () => {
+      // étant donné
       backend.givenError('sessions-emettreJetonExtension', { code: 'functions/permission-denied', message: 'Session fermée.' });
 
+      // alors
       expect(await firstValueFrom(service.connect())).toEqual({ ok: false, message: 'Session fermée.' });
       expect(extension.connect).not.toHaveBeenCalled();
     });
   });
 
-  it("demande à l'extension d'ouvrir les extranets du dossier", async () => {
+  it("doit demander à l'extension d'ouvrir les extranets du dossier", async () => {
+    // étant donné
     const extranets = [{ insurerId: 'alpha', url: 'https://alpha.test' }] as never;
 
+    // quand
     await firstValueFrom(service.openExtranets('d1', extranets));
 
+    // alors
     expect(extension.openExtranets).toHaveBeenCalledExactlyOnceWith('d1', extranets);
   });
 });

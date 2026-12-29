@@ -25,7 +25,8 @@ describe('failureCode : raison du moteur → code fermé', () => {
     ['Le bouton radio est introuvable.', 'not_found'],
     ["Le champ n'est plus dans la page.", 'not_found'],
     ['autre chose', 'other'],
-  ])('« %s » → %s', (reason, code) => {
+  ])('doit traduire « %s » en %s', (reason, code) => {
+    // alors
     expect(failureCode(reason)).toBe(code);
   });
 });
@@ -33,23 +34,34 @@ describe('failureCode : raison du moteur → code fermé', () => {
 describe('sanitizeSnapshot : revérifiée avant l’écriture', () => {
   const field = { label: 'Usage', kind: 'select', required: true, status: 'failed', path: 'vehicle.usage', failure: 'no_option', optionCount: 0 };
 
-  it('garde une photo valide telle quelle', () => {
+  it('doit garder une photo valide telle quelle', () => {
+    // étant donné
     const photo = { stepNumber: 2, fields: [field], buttons: ['Suivant'] };
+
+    // alors
     expect(sanitizeSnapshot(photo)).toEqual(photo);
   });
 
-  it('écarte les clés, codes et champs inconnus', () => {
+  it('doit écarter les clés, codes et champs inconnus', () => {
+    // quand
     const photo = sanitizeSnapshot({
       stepNumber: 2,
       html: '<form>',
       fields: [{ ...field, value: 'Dupont', failure: 'Aucune option « Dupont »' }, { ...field, status: 'bizarre' }],
       buttons: ['Suivant', 42],
     });
+
+    // alors
     expect(photo).toEqual({ stepNumber: 2, fields: [{ ...field, failure: undefined }].map(({ failure: _, ...f }) => f), buttons: ['Suivant'] });
   });
 
-  it('plafonne les listes et refuse une photo vide', () => {
+  it('doit plafonner les listes', () => {
+    // alors
     expect(sanitizeSnapshot({ stepNumber: null, fields: Array(200).fill(field), buttons: [] })!.fields).toHaveLength(80);
+  });
+
+  it('doit refuser une photo vide', () => {
+    // alors
     expect(sanitizeSnapshot({ stepNumber: 1, fields: [], buttons: [] })).toBeNull();
     expect(sanitizeSnapshot('nope')).toBeNull();
   });
@@ -85,7 +97,8 @@ describe('FormRunner : étape bloquée signalée avec sa photo', () => {
     <label for="prenom">Prénom</label><input id="prenom" name="prenom">
     <label for="mail">Adresse e-mail</label><input id="mail" name="mail" type="email">`;
 
-  it('champ obligatoire en échec : step_blocked, avec la raison codée et sans valeur du dossier', async () => {
+  it('doit signaler step_blocked, avec la raison codée et sans valeur du dossier, quand un champ obligatoire est en échec', async () => {
+    // quand
     const reports = await run(`
       <form>
         <label for="nom">Nom</label><input id="nom" name="nom">
@@ -93,6 +106,8 @@ describe('FormRunner : étape bloquée signalée avec sa photo', () => {
         ${IDENTITY}
         <button type="button">Suivant</button>
       </form>`);
+
+    // alors
     const photo = photoOf(reports, 'step_blocked');
     expect(photo).toBeDefined();
     expect(photo!.fields.find(f => f.label === 'Date de naissance')).toMatchObject({ required: true, status: 'failed', failure: 'bad_value', path: 'client.birthDate' });
@@ -100,7 +115,8 @@ describe('FormRunner : étape bloquée signalée avec sa photo', () => {
     expect(JSON.stringify(photo)).not.toMatch(/Dupont|Jeanne|exemple\.fr|1980/);
   });
 
-  it('« Suivant » refusé par l’extranet : advance_refused, avec l’état de chaque champ', async () => {
+  it('doit signaler advance_refused, avec l’état de chaque champ, quand l’extranet refuse « Suivant »', async () => {
+    // quand
     const reports = await run(`
       <form>
         <label for="nom">Nom</label><input id="nom" name="nom">
@@ -108,6 +124,8 @@ describe('FormRunner : étape bloquée signalée avec sa photo', () => {
         <label for="mystere">Code apporteur Wxq *</label><input id="mystere" name="mystere" required>
         <button type="button">Suivant</button>
       </form>`);
+
+    // alors
     const photo = photoOf(reports, 'advance_refused');
     expect(photo).toBeDefined();
     expect(photo!.fields.find(f => f.label.startsWith('Code apporteur'))).toMatchObject({ required: true, status: 'unmapped', path: null });

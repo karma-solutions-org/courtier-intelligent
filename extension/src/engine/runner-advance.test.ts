@@ -94,11 +94,15 @@ describe('FormRunner : passage automatique à l’étape suivante', () => {
     document.body.innerHTML = '';
   });
 
-  it('remplit chaque étape, clique sur « Suivant », et s’arrête avant « Obtenir mon tarif »', async () => {
+  it('doit remplir chaque étape, cliquer sur « Suivant », et s’arrêter avant « Obtenir mon tarif »', async () => {
+    // étant donné
     create(() => ax.next());
-    await runner.start();
 
+    // quand
+    await runner.start();
     await until(() => reports.at(-1)?.status === 'awaiting_submit');
+
+    // alors
     expect(ax.step).toBe(3);
     expect(clicked.filter(id => id === 'next')).toHaveLength(2);
     expect(clicked).not.toContain('submit');
@@ -106,16 +110,20 @@ describe('FormRunner : passage automatique à l’étape suivante', () => {
     expect(formReached).toHaveBeenCalledTimes(1);
   });
 
-  it('rend la main au courtier quand l’extranet refuse l’étape', async () => {
+  it('doit rendre la main au courtier quand l’extranet refuse l’étape', async () => {
+    // étant donné
     create(() => {
       const alert = document.createElement('p');
       alert.setAttribute('role', 'alert');
       alert.textContent = 'Le numéro de téléphone est invalide.';
       document.getElementById('content')!.appendChild(alert);
     });
-    await runner.start();
 
+    // quand
+    await runner.start();
     await until(() => states.some(state => state.message?.includes('refusé cette étape') ?? false));
+
+    // alors
     expect(ax.step).toBe(1);
     expect(states.at(-1)!.phase).toBe('waiting_user');
     // Un seul essai par étape : pas de clics en boucle.

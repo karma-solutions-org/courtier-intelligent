@@ -46,98 +46,169 @@ async function setup(inputs: Record<string, unknown> = {}) {
 }
 
 describe('TrashPresentationComponent', () => {
-  it('un groupe par type : titre avec total (« + » s’il en reste), titre et date de suppression de chaque élément', async () => {
+  it('doit afficher un groupe par type : titre avec total (« + » s’il en reste), titre et date de suppression de chaque élément', async () => {
+    // étant donné
     const { root } = await setup({ groups: [group({ rows: [row('a1', 'Léa Martin')], hasMore: true })] });
+
+    // alors
     await expect.element(root.getByRole('heading', { name: 'Clients (1+)' })).toBeVisible();
     await expect.element(root.getByText('Léa Martin')).toBeVisible();
     await expect.element(root.getByText(/Particulier · Supprimé le 05\/11\/2026 à 10:00/)).toBeVisible();
     await expect.element(root.getByText('Chargement de la suite…')).toBeInTheDocument();
   });
 
-  it('groupe vide : son message, ou « aucun élément » quand des filtres sont actifs ; chargement en cours', async () => {
-    const empty = await setup();
-    await expect.element(empty.root.getByText('Aucun client dans la corbeille.')).toBeVisible();
+  describe('étant donné un groupe vide', () => {
+    it('doit afficher son message', async () => {
+      // étant donné
+      const empty = await setup();
 
-    TestBed.resetTestingModule();
-    const filtered = await setup({ hasFilters: true });
-    await expect.element(filtered.root.getByText('Aucun élément ne correspond aux filtres.')).toBeVisible();
+      // alors
+      await expect.element(empty.root.getByText('Aucun client dans la corbeille.')).toBeVisible();
+    });
 
-    TestBed.resetTestingModule();
-    const loading = await setup({ groups: [group({ loading: true })] });
-    await expect.element(loading.root.getByRole('status')).toHaveTextContent('Chargement…');
+    it('doit afficher « aucun élément » quand des filtres sont actifs', async () => {
+      // étant donné
+      const filtered = await setup({ hasFilters: true });
+
+      // alors
+      await expect.element(filtered.root.getByText('Aucun élément ne correspond aux filtres.')).toBeVisible();
+    });
+
+    it('doit signaler le chargement en cours', async () => {
+      // étant donné
+      const loading = await setup({ groups: [group({ loading: true })] });
+
+      // alors
+      await expect.element(loading.root.getByRole('status')).toHaveTextContent('Chargement…');
+    });
   });
 
   describe('filtres', () => {
-    it('recherche (Échap la vide), type et période', async () => {
+    it('doit émettre la recherche (Échap la vide), le type et la période choisis', async () => {
+      // étant donné
       const { root, events } = await setup();
       const search = root.getByRole('searchbox', { name: 'Rechercher' });
+
+      // quand
       await search.fill('martin');
+
+      // alors
       expect(events.at(-1)).toEqual(['query', 'martin']);
+
+      // quand
       await search.element().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+      // alors
       expect(events.at(-1)).toEqual(['query', '']);
 
+      // quand
       await root.getByRole('combobox', { name: 'Afficher' }).click();
       await page.getByRole('option', { name: 'Dossiers' }).click();
+
+      // alors
       expect(events.at(-1)).toEqual(['kind', 'dossier']);
 
+      // quand
       await root.getByRole('combobox', { name: 'Supprimé' }).click();
       await page.getByRole('option', { name: 'Ces 7 derniers jours' }).click();
+
+      // alors
       expect(events.at(-1)).toEqual(['period', 7]);
     });
 
-    it('« Effacer les filtres » seulement si un filtre est actif', async () => {
+    it('doit ne pas proposer « Effacer les filtres » quand aucun filtre n’est actif', async () => {
+      // étant donné
       const none = await setup();
-      await expect.element(none.root.getByRole('button', { name: /Effacer les filtres/ })).not.toBeInTheDocument();
 
-      TestBed.resetTestingModule();
+      // alors
+      await expect.element(none.root.getByRole('button', { name: /Effacer les filtres/ })).not.toBeInTheDocument();
+    });
+
+    it('doit effacer les filtres quand un filtre est actif et que le courtier clique « Effacer les filtres »', async () => {
+      // étant donné
       const some = await setup({ hasFilters: true });
+
+      // quand
       await some.root.getByRole('button', { name: /Effacer les filtres/ }).click();
+
+      // alors
       expect(some.events).toEqual([['cleared']]);
     });
   });
 
-  it('bandeaux : erreur de lecture, recherche avancée indisponible', async () => {
+  it('doit afficher les bandeaux d’erreur de lecture et de recherche avancée indisponible', async () => {
+    // étant donné
     const { root } = await setup({ loadError: 'Lecture impossible.', searchUnavailable: true });
+
+    // alors
     await expect.element(root.getByRole('alert')).toHaveTextContent('error_outlineLecture impossible.');
     await expect.element(root.getByText(/Recherche avancée indisponible/)).toBeVisible();
   });
 
   describe('actions sur un élément', () => {
-    it('restaurer', async () => {
+    it('doit demander la restauration quand le courtier clique « Restaurer »', async () => {
+      // étant donné
       const { root, events } = await setup({ groups: [group({ rows: [row('a1', 'Léa Martin')] })] });
+
+      // quand
       await root.getByRole('button', { name: 'Restaurer Léa Martin' }).click();
+
+      // alors
       expect(events).toEqual([['restore', 'a1']]);
     });
 
-    it('restauration bloquée (raison affichée), ou tout bloqué pendant une opération', async () => {
+    it('doit bloquer la restauration et en afficher la raison quand elle est impossible', async () => {
+      // étant donné
       const blocked = await setup({ groups: [group({ rows: [row('d1', 'AUTO-0001', { blocked: 'Restaurez d’abord le client.' })] })] });
+
+      // alors
       await expect.element(blocked.root.getByText('Restaurez d’abord le client.')).toBeVisible();
       await expect.element(blocked.root.getByRole('button', { name: 'Restaurer AUTO-0001' })).toBeDisabled();
+    });
 
-      TestBed.resetTestingModule();
+    it('doit tout bloquer pendant une opération', async () => {
+      // étant donné
       const busy = await setup({ busy: true, groups: [group({ rows: [row('a1', 'Léa Martin')] })] });
+
+      // alors
       await expect.element(busy.root.getByRole('button', { name: 'Restaurer Léa Martin' })).toBeDisabled();
       await expect.element(busy.root.getByRole('button', { name: 'Supprimer définitivement Léa Martin' })).toBeDisabled();
     });
 
-    it('proposition envoyée : conservé, pas de suppression définitive', async () => {
+    it('doit conserver un élément dont la proposition est envoyée, sans suppression définitive', async () => {
+      // étant donné
       const { root } = await setup({ groups: [group({ rows: [row('d1', 'AUTO-0001', { protected: true })] })] });
+
+      // alors
       await expect.element(root.getByText(/Proposition envoyée : conservé/)).toBeVisible();
       await expect.element(root.getByRole('button', { name: 'Supprimer définitivement AUTO-0001' })).not.toBeInTheDocument();
     });
 
-    it('suppression définitive : demandée, puis confirmée en ligne avec le focus sur « Annuler »', async () => {
+    it('doit demander confirmation quand le courtier clique « Supprimer définitivement »', async () => {
+      // étant donné
       const ask = await setup({ groups: [group({ rows: [row('a1', 'Léa Martin')] })] });
-      await ask.root.getByRole('button', { name: 'Supprimer définitivement Léa Martin' }).click();
-      expect(ask.events).toEqual([['confirming', 'a1']]);
 
-      TestBed.resetTestingModule();
+      // quand
+      await ask.root.getByRole('button', { name: 'Supprimer définitivement Léa Martin' }).click();
+
+      // alors
+      expect(ask.events).toEqual([['confirming', 'a1']]);
+    });
+
+    it('doit confirmer en ligne avec le focus sur « Annuler », puis supprimer ou annuler', async () => {
+      // étant donné
       const confirm = await setup({ confirming: 'a1', groups: [group({ rows: [row('a1', 'Léa Martin')] })] });
+
+      // alors
       await expect.element(confirm.root.getByText(/Supprimer définitivement « Léa Martin » \? Action irréversible\./)).toBeVisible();
       const cancel = confirm.root.getByRole('button', { name: 'Annuler la suppression définitive de Léa Martin' });
       await expect.element(cancel).toHaveFocus();
+
+      // quand
       await confirm.root.getByRole('button', { name: 'Confirmer la suppression définitive de Léa Martin' }).click();
       await cancel.click();
+
+      // alors
       expect(confirm.events).toEqual([['delete', 'a1'], ['confirming', null]]);
     });
   });

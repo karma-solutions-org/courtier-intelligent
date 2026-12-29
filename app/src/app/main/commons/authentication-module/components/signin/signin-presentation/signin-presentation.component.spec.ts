@@ -52,50 +52,66 @@ describe('SigninPresentationComponent', () => {
     tester = new SigninTester();
   });
 
-  it('envoie les identifiants saisis', async () => {
+  it('doit émettre les identifiants saisis quand le courtier se connecte', async () => {
+    // étant donné
     const email = faker.internet.email();
     const password = faker.internet.password();
 
+    // quand
     await tester.signIn(email, password);
 
+    // alors
     expect(tester.submitted).toEqual([{ email, password }]);
   });
 
-  it("n'envoie rien et signale les champs obligatoires quand le formulaire est vide", async () => {
+  it('doit signaler les champs obligatoires sans rien émettre quand le formulaire est envoyé vide', async () => {
+    // quand
     await tester.submit.click();
 
+    // alors
     await expect.element(tester.root.getByText("L'email est obligatoire")).toBeVisible();
     await expect.element(tester.root.getByText('Le mot de passe est obligatoire')).toBeVisible();
     expect(tester.submitted).toEqual([]);
   });
 
-  it("refuse un email mal formé", async () => {
+  it('doit refuser un email mal formé', async () => {
+    // quand
     await tester.signIn('pas-un-email', faker.internet.password());
 
+    // alors
     await expect.element(tester.root.getByText("L'email n'est pas valide")).toBeVisible();
     expect(tester.submitted).toEqual([]);
   });
 
-  it("affiche l'erreur renvoyée par le serveur", async () => {
+  it("doit afficher l'erreur renvoyée par le serveur", async () => {
+    // quand
     tester.setInputs({ error: 'Email ou mot de passe incorrect.' });
 
+    // alors
     await expect.element(tester.alert).toHaveTextContent('Email ou mot de passe incorrect.');
   });
 
-  it('bloque le bouton pendant la connexion', async () => {
+  it('doit bloquer le bouton pendant la connexion', async () => {
+    // quand
     tester.setInputs({ isPending: true });
 
+    // alors
     await expect.element(tester.root.getByRole('button', { name: 'Traitement en cours' })).toBeDisabled();
   });
 
-  it('affiche le mot de passe à la demande', async () => {
+  it('doit afficher le mot de passe quand le courtier le demande', async () => {
+    // étant donné
     await tester.password.fill('secret123');
+
+    // quand
     await tester.showPassword.click();
 
+    // alors
     await expect.element(tester.password).toHaveAttribute('type', 'text');
   });
 
-  it("propose le mot de passe oublié et l'inscription", async () => {
+  it("doit proposer le mot de passe oublié et l'inscription", async () => {
+    // alors
     await expect.element(tester.root.getByRole('link', { name: 'Mot de passe oublié ?' })).toHaveAttribute(
       'href',
       '/mot-de-passe-oublie',

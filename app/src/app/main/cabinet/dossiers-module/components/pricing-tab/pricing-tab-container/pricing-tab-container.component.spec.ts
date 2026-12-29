@@ -80,30 +80,39 @@ describe('PricingTabContainerComponent', () => {
     return page.elementLocator(fixture.nativeElement);
   }
 
-  it('« Ajouter un assureur » : en tarification, quand un assureur proposé reste à choisir', async () => {
+  it('doit proposer « Ajouter un assureur » en tarification, quand un assureur proposé reste à choisir', async () => {
+    // étant donné
     const root = open('tarification', [BETA]);
 
+    // alors
     await expect.element(root.getByRole('button', { name: /Ajouter un assureur/ })).toBeVisible();
   });
 
-  it('pas de bouton hors tarification', async () => {
+  it('doit ne pas proposer le bouton hors tarification', async () => {
+    // étant donné
     const root = open('decision', [BETA]);
 
+    // alors
     await expect.element(root.getByRole('button', { name: /Ajouter un assureur/ })).not.toBeInTheDocument();
   });
 
-  it('pas de bouton quand tous les assureurs proposés sont déjà choisis', async () => {
+  it('doit ne pas proposer le bouton quand tous les assureurs proposés sont déjà choisis', async () => {
+    // étant donné
     const root = open('tarification', []);
 
+    // alors
     await expect.element(root.getByRole('button', { name: /Ajouter un assureur/ })).not.toBeInTheDocument();
   });
 
-  it('ouvre la boîte de dialogue avec les assureurs à ajouter et le questionnaire figé, puis enregistre le résultat', async () => {
+  it('doit ouvrir la boîte de dialogue avec les assureurs à ajouter et le questionnaire figé, puis enregistrer le résultat, quand le courtier ajoute un assureur', async () => {
+    // étant donné
     const result: AddInsurersInput = { insurerIds: ['alpha', 'beta'], patch: { 'vehicle.version': 'GT' } };
     const root = open('tarification', [BETA], result);
 
+    // quand
     await root.getByRole('button', { name: /Ajouter un assureur/ }).click();
 
+    // alors
     expect(dialog.open).toHaveBeenCalledWith(
       AddInsurerDialogPresentationComponent,
       expect.objectContaining({
@@ -121,11 +130,14 @@ describe('PricingTabContainerComponent', () => {
     await vi.waitFor(() => expect(dossierStore.addInsurers).toHaveBeenCalledWith(result));
   });
 
-  it("boîte de dialogue fermée sans résultat : rien n'est enregistré", async () => {
+  it("doit ne rien enregistrer quand la boîte de dialogue est fermée sans résultat", async () => {
+    // étant donné
     const root = open('tarification', [BETA], undefined);
 
+    // quand
     await root.getByRole('button', { name: /Ajouter un assureur/ }).click();
 
+    // alors
     expect(dialog.open).toHaveBeenCalled();
     await Promise.resolve();
     expect(dossierStore.addInsurers).not.toHaveBeenCalled();

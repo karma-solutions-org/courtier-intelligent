@@ -60,8 +60,11 @@ async function setup(change: (host: HostComponent) => void = () => {}) {
 }
 
 describe('TablePresentationComponent', () => {
-  it('en-têtes, gabarit de cellule, valeur brute ou « — » si vide, puis contenu projeté', async () => {
+  it('doit afficher les en-têtes, le gabarit de cellule, la valeur brute ou « — » si vide, puis le contenu projeté', async () => {
+    // étant donné
     const { root } = await setup();
+
+    // alors
     await expect.element(root.getByRole('columnheader', { name: 'Client' })).toBeVisible();
     const city = root.getByRole('columnheader', { name: 'Ville' });
     await expect.element(city).toHaveAttribute('data-align', 'end');
@@ -75,44 +78,67 @@ describe('TablePresentationComponent', () => {
     await expect.element(root.getByText('Pied de liste')).toBeVisible();
   });
 
-  it('classe de ligne fournie par le parent', async () => {
+  it('doit appliquer la classe de ligne fournie par le parent', async () => {
+    // étant donné
     const { root } = await setup();
+
+    // alors
     await expect.element(root.getByRole('row').nth(2)).toHaveClass('incomplete');
     await expect.element(root.getByRole('row').nth(1)).not.toHaveClass('incomplete');
   });
 
-  it('chargement, puis liste vide', async () => {
+  it('doit afficher le message de chargement, sans tableau, pendant le chargement', async () => {
+    // étant donné
     const loading = await setup(host => host.loading.set(true));
+
+    // alors
     await expect.element(loading.root.getByText('Patientez…')).toBeVisible();
     await expect.element(loading.root.getByRole('table')).not.toBeInTheDocument();
+  });
 
-    TestBed.resetTestingModule();
+  it("doit afficher le message de liste vide et le contenu projeté quand il n'y a aucune ligne", async () => {
+    // étant donné
     const empty = await setup(host => host.rows.set([]));
+
+    // alors
     await expect.element(empty.root.getByText('Aucun client.')).toBeVisible();
     await expect.element(empty.root.getByText('Pied de liste')).toBeVisible();
   });
 
-  it('lignes cliquables : clic ou Entrée émettent la ligne', async () => {
+  it('doit rendre les lignes cliquables focalisables et émettre la ligne quand on la clique ou valide avec Entrée', async () => {
+    // étant donné
     const { host, root } = await setup(h => h.clickable.set(true));
     const first = root.getByRole('row').nth(1);
     await expect.element(first).toHaveAttribute('tabindex', '0');
+
+    // quand
     await first.click();
     first.element().focus();
     await userEvent.keyboard('{Enter}');
+
+    // alors
     expect(host.clicked).toEqual(['a1', 'a1']);
   });
 
-  it("lignes non cliquables : aucun événement, pas de focus clavier", async () => {
+  it("doit refuser le focus clavier aux lignes non cliquables et n'émettre aucun événement quand on les clique", async () => {
+    // étant donné
     const { host, root } = await setup();
     const first = root.getByRole('row').nth(1);
     await expect.element(first).not.toHaveAttribute('tabindex');
+
+    // quand
     await first.click();
+
+    // alors
     expect(host.clicked).toEqual([]);
   });
 
-  it('lien par ligne : la ligne devient un lien de navigation', async () => {
+  it('doit faire de la ligne un lien de navigation quand un lien par ligne est fourni', async () => {
+    // étant donné
     const { root } = await setup(host => host.rowLink.set(row => (row.city ? ['/clients', row.id] : null)));
     const first = root.getByRole('row').nth(1);
+
+    // alors
     await expect.element(first).toHaveClass('clickable');
     await expect.element(root.getByRole('row').nth(2)).not.toHaveClass('clickable');
   });

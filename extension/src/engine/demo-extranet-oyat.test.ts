@@ -64,8 +64,6 @@ const QUOTE_DATA: CanonicalData = {
   'extra.situation_matrimoniale': 'M',
   'extra.ville_naissance': 'Lyon',
   'extra.permis_aac': false,
-  'extra.resiliation_non_paiement': false,
-  'extra.resiliation_autre_motif': false,
   'extra.nullite_fausse_declaration': false,
   'extra.troubles_neuromoteurs': false,
 };
@@ -75,8 +73,6 @@ const EXTRAS: ProductQuestion[] = [
   { path: 'extra.situation_matrimoniale', label: 'Situation familiale', type: 'choice', choices: ['Célibataire', 'Marié(e)'], choiceLabels: { C: 'Célibataire', M: 'Marié(e)' } },
   { path: 'extra.ville_naissance', label: 'Ville de naissance', type: 'text' },
   { path: 'extra.permis_aac', label: "Permis obtenu dans le cadre de l'AAC", type: 'boolean' },
-  { path: 'extra.resiliation_non_paiement', label: 'Avez-vous été résilié pour non-paiement (NPP) ?', type: 'boolean' },
-  { path: 'extra.resiliation_autre_motif', label: 'Avez-vous été résilié par la compagnie pour un autre motif ?', type: 'boolean' },
   { path: 'extra.nullite_fausse_declaration', label: 'Avez-vous fait l’objet d’une nullité pour fausse déclaration ?', type: 'boolean' },
   { path: 'extra.troubles_neuromoteurs', label: 'Troubles neuromoteurs et/ou neuropsychiques', type: 'boolean' },
 ];
@@ -179,17 +175,25 @@ afterEach(() => {
 });
 
 describe('Extranet de démonstration type Oyat', () => {
-  it("l'accueil n'a aucun champ (ni mot de passe) et mène au devis automobile", () => {
+  it("doit n'avoir aucun champ (ni mot de passe) sur l'accueil, qui mène au devis automobile", () => {
+    // étant donné
     load('index.html');
+
+    // alors
     expect(analyzeForm(document).fields).toEqual([]);
     expect(document.querySelector('input[type="password"]')).toBeNull();
     expect(document.querySelector('a[href="conducteur.html"]')?.textContent).toContain('Nouveau devis automobile');
   });
 
-  it('étape « Conducteur 1 » : chaque question reliée sans IA, obligatoires reconnus par l’astérisque en image', () => {
+  it('doit relier sans IA chaque question de l’étape « Conducteur 1 », et reconnaître les obligatoires par l’astérisque en image', () => {
+    // étant donné
     load('conducteur.html');
     runApp();
+
+    // quand
     const byPath = mapped();
+
+    // alors
     expect(Object.keys(byPath).sort()).toEqual(
       [
         'driver.lastName',
@@ -199,7 +203,6 @@ describe('Extranet de démonstration type Oyat', () => {
         'driver.licenseDate',
         'driver.licenseCountry',
         'driver.profession',
-        // « Téléphone portable » : aucun téléphone du conducteur au dossier, le champ reste vide (facultatif).
         'driver.phone',
         'client.address.postalCode',
         'client.address.street',
@@ -213,8 +216,7 @@ describe('Extranet de démonstration type Oyat', () => {
         'extra.situation_matrimoniale',
         'extra.ville_naissance',
         'extra.permis_aac',
-        'extra.resiliation_non_paiement',
-        'extra.resiliation_autre_motif',
+        // Résiliation pour non-paiement ou autre motif : déduites du dossier au remplissage (voir derived-answers).
         'extra.nullite_fausse_declaration',
         'extra.troubles_neuromoteurs',
       ].sort(),
@@ -240,12 +242,17 @@ describe('Extranet de démonstration type Oyat', () => {
     expect(findNextButton(document)?.textContent).toBe('> Continuer Devis');
   });
 
-  it('« > Continuer Devis » refuse une étape incomplète et le signale sur la ligne', () => {
+  it('doit refuser une étape incomplète et le signaler sur la ligne quand on clique « > Continuer Devis »', () => {
+    // étant donné
     load('vehicule.html');
     runApp();
     watchLeaving();
     byId('oImmatriculation').value = 'FG-482-KL';
+
+    // quand
     findNextButton(document)!.click();
+
+    // alors
     expect(leaving).toEqual({ target: null, refused: 1 });
     expect(byId('oy-erreurs').hidden).toBe(false);
     expect(byId('ligne_oMarque').classList.contains('en-erreur')).toBe(true);
@@ -255,10 +262,15 @@ describe('Extranet de démonstration type Oyat', () => {
     expect(sessionStorage.getItem('oyat-devis-auto')).toBeNull();
   });
 
-  it('étape « Véhicule » : chaque question reliée sans IA ; « Je ne la connais pas » n’est pas obligatoire', () => {
+  it('doit relier sans IA chaque question de l’étape « Véhicule », sans rendre « Je ne la connais pas » obligatoire', () => {
+    // étant donné
     load('vehicule.html');
     runApp();
+
+    // quand
     const byPath = mapped();
+
+    // alors
     expect(Object.keys(byPath).sort()).toEqual(
       [
         'vehicle.registration',
@@ -279,10 +291,15 @@ describe('Extranet de démonstration type Oyat', () => {
     expect(isFinalStep(document, detectStepHint(document))).toBe(false);
   });
 
-  it('page de tarif (valeurs par défaut) : tarif capturé', () => {
+  it('doit capturer le tarif de la page de tarif (valeurs par défaut)', () => {
+    // étant donné
     load('tarif.html');
     const fillable = mapFields(analyzeForm(document).fields).filter(m => m.status === 'mapped').length;
+
+    // quand
     const extraction = extractFromDom(document);
+
+    // alors
     expect(detectResultPage(extraction, fillable)).toBe('found');
     const { offer } = extraction;
     expect(offer.quoteNumber).toBe('OYD-2026-04211');
@@ -295,12 +312,17 @@ describe('Extranet de démonstration type Oyat', () => {
     expect(offer.exclusions).toHaveLength(3);
   });
 
-  it('parcours complet : le moteur remplit et valide les deux étapes, puis lit le tarif calculé', async () => {
+  it('doit remplir et valider les deux étapes, puis lire le tarif calculé', async () => {
+    // étant donné
     // Étape 1 « Conducteur 1 ».
     load('conducteur.html');
     runApp();
     watchLeaving();
+
+    // quand
     await runOnPage(() => leaving.target !== null);
+
+    // alors
     expect(leaving.target).toBe('vehicule.html');
     // Date d'effet : aucune donnée du dossier n'y correspond, elle reste celle proposée par l'extranet.
     expect(dateOf('oDateReprise')).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
@@ -319,10 +341,13 @@ describe('Extranet de démonstration type Oyat', () => {
     expect(value('oCodePostal')).toBe('69003');
     expect(value('oAdresse1')).toBe('24 rue Paul Bert');
     expect(value('oVille')).toBe('LYON');
+    // Téléphone du souscripteur, qui est aussi le conducteur.
+    expect(value('oNumeroTelephonePortable')).toBe('0612345678');
     expect(value('oEmail')).toBe('camille.lefevre@example.fr');
     // 32 mois d'ancienneté → « Oui, 24 mois et plus ».
     expect(checkedValue('oNbMoisAssuranceV4')).toBe('24');
     expect(checkedValue('oResilAssPrec')).toBe('0');
+    // Déduit de « déjà résilié : non » : aucune question de plus au courtier.
     expect(checkedValue('oResilNPP')).toBe('0');
     expect(checkedValue('oResilAutreMotif')).toBe('0');
     expect(checkedValue('oNulliteFauseDeclaFraude')).toBe('0');
@@ -331,11 +356,14 @@ describe('Extranet de démonstration type Oyat', () => {
     expect(value('oNbSinistre36Mois')).toBe('1');
     expect(document.querySelectorAll('.ligne.en-erreur')).toHaveLength(0);
 
+    // quand
     // Étape 2 « Véhicule ».
     load('vehicule.html');
     runApp();
     watchLeaving();
     await runOnPage(() => leaving.target !== null);
+
+    // alors
     expect(leaving.target).toBe('tarif.html');
     expect(value('oImmatriculation')).toBe('FG-482-KL');
     expect(byId('bImmatInconnue').checked).toBe(false);
@@ -351,10 +379,13 @@ describe('Extranet de démonstration type Oyat', () => {
     expect(saved.conducteur).toMatchObject({ oNom: 'Lefèvre', oCRM: '0.85', oNbMoisAssuranceV4: '24', oSexe: 'F' });
     expect(saved.vehicule).toMatchObject({ oImmatriculation: 'FG-482-KL', bImmatInconnue: false, oMarque_libelle: 'PEUGEOT' });
 
+    // quand
     // Page « Votre tarif » : calculée à partir des réponses, puis lue par le moteur.
     load('tarif.html');
     runApp();
     const states = await runOnPage(all => all.some(state => state.phase === 'capture_review'));
+
+    // alors
     const offer = states.find(state => state.phase === 'capture_review')!.capture!.offer!;
     const shown = (id: string) => Number(byId(id).textContent!.replace(/[^\d,]/g, '').replace(',', '.'));
     expect(offer.premiumAnnual).toBe(shown('oy-annuelle'));

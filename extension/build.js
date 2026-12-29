@@ -8,13 +8,24 @@ import { fileURLToPath } from 'node:url';
 const root = path.dirname(fileURLToPath(import.meta.url));
 const dist = path.join(root, 'dist');
 const isWatch = process.argv.includes('--watch');
+// `--e2e` : les tests E2E de l'app (émulateurs du projet demo-courtier-intelligent, identifiant fixe) ; implique `--emulators`.
+const isE2e = process.argv.includes('--e2e');
 // `--emulators` : l'extension vise les emulators Firebase locaux (auth 9099, firestore 8080, functions 5001).
-const useEmulators = process.argv.includes('--emulators');
+const useEmulators = isE2e || process.argv.includes('--emulators');
 // Build de développement (localhost autorisé, sourcemaps) : uniquement sur demande explicite.
 // Sans option, le build est celui de production : c'est ce qui part au Chrome Web Store, la sécurité est le défaut.
 // `--demo` : vrai projet Firebase de test, faux extranets sur localhost:8090-8094 ; `--emulators` l'implique aussi.
 const isDev = useEmulators || process.argv.includes('--dev') || process.argv.includes('--demo');
 const allowLocalhost = isDev;
+
+/**
+ * Clé publique du build `--e2e` : elle fixe l'identifiant de l'extension chargée en local
+ * (bieogfgbklgchhpenhgahefemenhiiag), que l'app servie pour les E2E connaît (`app/src/environments/environment.e2e.ts`).
+ * Sans elle, l'identifiant dépend du chemin du dossier. Une clé publique n'est pas un secret ; la clé privée n'existe
+ * pas (inutile pour charger une extension non empaquetée). Jamais dans le build de production.
+ */
+const E2E_MANIFEST_KEY =
+  'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA7VstHrc2XVtvOfmXZoWw6kTC0brWQ84wzzDiSTPAXM9dlJkyBSfHx1lJk63Bh5IzMEXDJTcAhzhvoWqskA0xJt/ce5EhVj5SOCixuKHl5adsTdt3nqLWRb7svhc1ePfW8uJYSFNEERuyiEVeolgRIodF21Dj4mxZHoU5amdsZe8WgbAiTfj5T4hrclLluwQaCOOsMSTBGHLYX1ryTxaEHbIK39EozQM31RWYWhkT+LMSHjtHJToCvTeOYxOS+uDeLoiy3aP/1QCCIXIIQ6BEAEpbPoOTQ31p77xmSCVxBw9PeC4KZeBFoL8FMGvIhWwavS3+dOCyfoikHBgr5w+XfwIDAQAB';
 
 const isLocalhost = pattern => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\//i.test(pattern);
 
@@ -42,6 +53,7 @@ function buildManifest() {
       if (!manifest.host_permissions.length) delete manifest.host_permissions;
     }
   }
+  if (isE2e) manifest.key = E2E_MANIFEST_KEY;
   return manifest;
 }
 
@@ -62,7 +74,7 @@ const common = {
   sourcemap: isDev,
   platform: 'browser',
   logLevel: 'info',
-  define: { __USE_EMULATORS__: String(useEmulators), __ALLOW_LOCALHOST__: String(allowLocalhost) },
+  define: { __USE_EMULATORS__: String(useEmulators), __E2E__: String(isE2e), __ALLOW_LOCALHOST__: String(allowLocalhost) },
 };
 
 const builds = [

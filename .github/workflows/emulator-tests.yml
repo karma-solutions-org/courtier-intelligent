@@ -1,0 +1,82 @@
+name: Emulator tests
+
+# The integration and end-to-end tests, against the Firebase emulators that courtier-intelligent-back's
+# main starts, so they run against its functions and this repo's security rules (D-05).
+# On every branch push; a deploy workflow calls this one before deploying.
+on:
+  push:
+    branches-ignore:
+      - main
+  workflow_call:
+
+# A newer push to a branch supersedes the running check. `github.workflow` is
+# the caller's name when a deploy calls this workflow, so the group never
+# collides with the caller's own.
+concurrency:
+  group: ${{ github.workflow }}-emulator-tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' && github.ref != 'refs/heads/main' }}
+
+jobs:
+  emulator-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    env:
+      COURTIER_BACKEND_DIR: ${{ github.workspace }}/courtier-intelligent-back
+      # The backend's build-rules.mjs reads the rules from this checkout.
+      RULES_SOURCE: ${{ github.workspace }}/firestore.courtier-intelligent.rules
+    defaults:
+      run:
+        working-directory: app
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      # A public repository: no token needed. The ref is named so the checkout
+      # skips the REST call that looks up the default branch.
+      - name: Checkout courtier-intelligent-back
+        uses: actions/checkout@v7
+        with:
+          repository: karma-solutions-org/courtier-intelligent-back
+          ref: main
+          path: courtier-intelligent-back
+          persist-credentials: false
+
+      - name: Set up project
+        uses: ./.github/actions/setup
+        with:
+          working-directory: app
+          registry-url: 'https://npm.pkg.github.com'
+
+      - name: Set up Playwright
+        uses: ./.github/actions/playwright
+        with:
+          working-directory: app
+
+      # The end-to-end tests load the extension, built by Playwright's global setup (`npm run build:e2e`).
+      - name: Install the extension dependencies
+        working-directory: extension
+        run: npm ci
+
+      - name: Set up emulators
+        uses: ./.github/actions/setup-emulators
+        with:
+          backend-dir: courtier-intelligent-back
+
+      - name: Integration tests
+        run: npm run test:integration
+
+      - name: End-to-end tests
+        run: npm run test:e2e
+
+      - name: Upload the end-to-end traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-traces
+          path: app/test-results/e2e
+          retention-days: 7
+          if-no-files-found: ignore

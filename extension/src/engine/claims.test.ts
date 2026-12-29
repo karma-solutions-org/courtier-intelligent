@@ -1,5 +1,5 @@
 import type { CanonicalData } from '@shared';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { analyzeForm } from './analyzer';
 import { fillField } from './filler';
 import { mapFields } from './mapping';
@@ -48,47 +48,61 @@ afterEach(() => {
 });
 
 describe('Tableau de sinistres (une ligne par sinistre)', () => {
-  it('lit le titre de colonne et le rang de la ligne', () => {
-    mountOyat();
-    const fields = analyzeForm(document).fields;
-    const type2 = fields.find(f => f.name === 'sinistres[1].type')!;
-    expect(type2).toMatchObject({ label: 'Type de sinistre', row: 2 });
-    expect(fields.find(f => f.name === 'sinistres[0].resp')).toMatchObject({ kind: 'radio', label: 'Responsabilité', row: 1 });
-    expect(fields.find(f => f.name === 'sinistres[0].jj')).toMatchObject({ inputType: 'split-dmy', label: 'Date', row: 1 });
-    expect(fields.find(f => f.name === 'nb')?.row).toBeUndefined();
-  });
+  describe('étant donné le tableau « Sinistres » façon Oyat à deux lignes', () => {
+    beforeEach(() => {
+      mountOyat();
+    });
 
-  it('associe la ligne n au sinistre n, et le coût à rien', () => {
-    mountOyat();
-    const { fields } = analyzeForm(document);
-    const byName = new Map(mapFields(fields).map(m => [fields.find(f => f.key === m.fieldKey)!.name, m.canonicalPath]));
-    expect(byName.get('sinistres[0].type')).toBe('insuranceHistory.claims.1.type');
-    expect(byName.get('sinistres[0].resp')).toBe('insuranceHistory.claims.1.responsibility');
-    expect(byName.get('sinistres[0].jj')).toBe('insuranceHistory.claims.1.date');
-    expect(byName.get('sinistres[1].type')).toBe('insuranceHistory.claims.2.type');
-    expect(byName.get('sinistres[0].cout')).toBeNull();
-    expect(byName.get('nb')).toBe('insuranceHistory.claimsCount');
-  });
+    it('doit lire le titre de colonne et le rang de la ligne', () => {
+      // quand
+      const fields = analyzeForm(document).fields;
 
-  it('un dossier avec 1 sinistre remplit la première ligne (type, %, date)', async () => {
-    mountOyat();
-    const data: CanonicalData = {
-      'insuranceHistory.claims.1.type': 'bris_de_glace',
-      'insuranceHistory.claims.1.responsibility': '50',
-      'insuranceHistory.claims.1.date': '2024-03-07',
-    };
-    const { fields, elements } = analyzeForm(document);
-    for (const mapping of mapFields(fields)) {
-      const value = mapping.canonicalPath ? data[mapping.canonicalPath] : undefined;
-      if (value === undefined || value === null || typeof value === 'object') continue;
-      const field = fields.find(f => f.key === mapping.fieldKey)!;
-      expect((await fillField(field, elements.get(field.key)!, value)).status, field.label).toBe('filled');
-    }
-    const input = (name: string) => document.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
-    expect(document.querySelector<HTMLSelectElement>('[name="sinistres[0].type"]')!.value).toBe('BDG');
-    expect(document.querySelector<HTMLInputElement>('[name="sinistres[0].resp"]:checked')?.value).toBe('R50');
-    expect([input('sinistres[0].jj').value, input('sinistres[0].mm').value, input('sinistres[0].aaaa').value]).toEqual(['07', '03', '2024']);
-    // La deuxième ligne reste vide : aucun sinistre inventé.
-    expect(document.querySelector<HTMLSelectElement>('[name="sinistres[1].type"]')!.value).toBe('');
+      // alors
+      const type2 = fields.find(f => f.name === 'sinistres[1].type')!;
+      expect(type2).toMatchObject({ label: 'Type de sinistre', row: 2 });
+      expect(fields.find(f => f.name === 'sinistres[0].resp')).toMatchObject({ kind: 'radio', label: 'Responsabilité', row: 1 });
+      expect(fields.find(f => f.name === 'sinistres[0].jj')).toMatchObject({ inputType: 'split-dmy', label: 'Date', row: 1 });
+      expect(fields.find(f => f.name === 'nb')?.row).toBeUndefined();
+    });
+
+    it('doit associer la ligne n au sinistre n, et le coût à rien', () => {
+      // quand
+      const { fields } = analyzeForm(document);
+      const byName = new Map(mapFields(fields).map(m => [fields.find(f => f.key === m.fieldKey)!.name, m.canonicalPath]));
+
+      // alors
+      expect(byName.get('sinistres[0].type')).toBe('insuranceHistory.claims.1.type');
+      expect(byName.get('sinistres[0].resp')).toBe('insuranceHistory.claims.1.responsibility');
+      expect(byName.get('sinistres[0].jj')).toBe('insuranceHistory.claims.1.date');
+      expect(byName.get('sinistres[1].type')).toBe('insuranceHistory.claims.2.type');
+      expect(byName.get('sinistres[0].cout')).toBeNull();
+      expect(byName.get('nb')).toBe('insuranceHistory.claimsCount');
+    });
+
+    it('doit remplir la première ligne (type, %, date) quand le dossier a 1 sinistre', async () => {
+      // étant donné
+      const data: CanonicalData = {
+        'insuranceHistory.claims.1.type': 'bris_de_glace',
+        'insuranceHistory.claims.1.responsibility': '50',
+        'insuranceHistory.claims.1.date': '2024-03-07',
+      };
+
+      // quand
+      const { fields, elements } = analyzeForm(document);
+      for (const mapping of mapFields(fields)) {
+        const value = mapping.canonicalPath ? data[mapping.canonicalPath] : undefined;
+        if (value === undefined || value === null || typeof value === 'object') continue;
+        const field = fields.find(f => f.key === mapping.fieldKey)!;
+        expect((await fillField(field, elements.get(field.key)!, value)).status, field.label).toBe('filled');
+      }
+
+      // alors
+      const input = (name: string) => document.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
+      expect(document.querySelector<HTMLSelectElement>('[name="sinistres[0].type"]')!.value).toBe('BDG');
+      expect(document.querySelector<HTMLInputElement>('[name="sinistres[0].resp"]:checked')?.value).toBe('R50');
+      expect([input('sinistres[0].jj').value, input('sinistres[0].mm').value, input('sinistres[0].aaaa').value]).toEqual(['07', '03', '2024']);
+      // La deuxième ligne reste vide : aucun sinistre inventé.
+      expect(document.querySelector<HTMLSelectElement>('[name="sinistres[1].type"]')!.value).toBe('');
+    });
   });
 });

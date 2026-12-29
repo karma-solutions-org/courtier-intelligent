@@ -9,6 +9,7 @@
     "build:dev": "node build.js --dev",
     "build:emulators": "node build.js --emulators",
     "build:demo": "node build.js --demo",
+    "build:e2e": "node build.js --e2e",
     "watch": "node build.js --watch --demo",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

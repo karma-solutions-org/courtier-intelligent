@@ -97,16 +97,24 @@ afterEach(() => {
 });
 
 describe('Extranet de démonstration Horizon Assurances', () => {
-  it("le portail n'a aucun champ (ni mot de passe) et mène au projet auto", () => {
+  it("doit n'avoir aucun champ (ni mot de passe) sur le portail, qui mène au projet auto", () => {
+    // étant donné
     load('index.html');
+
+    // alors
     expect(analyzeForm(document).fields).toEqual([]);
     expect(document.querySelector('input[type="password"]')).toBeNull();
     expect(document.querySelector('a[href="projet-auto.html"]')?.textContent).toContain('Ouvrir un projet auto');
   });
 
-  it('projet auto : une seule page, tous les champs reliés sans IA', () => {
+  it('doit relier sans IA tous les champs du projet auto, sur une seule page', () => {
+    // étant donné
     load('projet-auto.html');
+
+    // quand
     const byPath = mapped();
+
+    // alors
     expect(Object.keys(byPath).sort()).toEqual(
       [
         'vehicle.registration',
@@ -162,10 +170,15 @@ describe('Extranet de démonstration Horizon Assurances', () => {
     expect(isFinalStep(document, hint)).toBe(true);
   });
 
-  it('page de cotisation (valeurs par défaut) : tarif capturé', () => {
+  it('doit capturer le tarif de la page de cotisation (valeurs par défaut)', () => {
+    // étant donné
     load('cotisation.html');
     const fillable = mapFields(analyzeForm(document).fields).filter(m => m.status === 'mapped').length;
+
+    // quand
     const extraction = extractFromDom(document);
+
+    // alors
     expect(detectResultPage(extraction, fillable)).toBe('found');
     const { offer } = extraction;
     expect(offer.quoteNumber).toBe('HZN-2026-0815');
@@ -179,7 +192,8 @@ describe('Extranet de démonstration Horizon Assurances', () => {
     expect(offer.exclusions).toHaveLength(4);
   });
 
-  it('clic final automatique (job autoSubmit) : le moteur remplit la page puis lance lui-même le calcul', async () => {
+  it('doit remplir la page puis lancer lui-même le calcul quand le job demande le clic final automatique (autoSubmit)', async () => {
+    // étant donné
     load('projet-auto.html');
     runApp();
     const clicked: string[] = [];
@@ -197,16 +211,20 @@ describe('Extranet de démonstration Horizon Assurances', () => {
       quietMs: 40,
       settleTimeoutMs: 1000,
     });
+
+    // quand
     await runner.start();
     await until(() => sessionStorage.getItem('horizon-projet-auto') !== null);
     runner.stop();
 
+    // alors
     // Un seul clic, sur le bouton de calcul : la page a enregistré le projet rempli.
     expect(clicked.filter(label => /cotisation/i.test(label))).toEqual(['Calculer la cotisation']);
     expect(JSON.parse(sessionStorage.getItem('horizon-projet-auto')!)).toMatchObject({ immatriculation: 'AB-123-CD', crm: '0.85' });
   }, 20_000);
 
-  it('parcours complet : le moteur remplit la page, le courtier calcule, la cotisation calculée est lue', async () => {
+  it('doit remplir la page, laisser le courtier calculer, puis lire la cotisation calculée', async () => {
+    // étant donné
     load('projet-auto.html');
     runApp();
     const states: RunState[] = [];
@@ -220,10 +238,13 @@ describe('Extranet de démonstration Horizon Assurances', () => {
       quietMs: 40,
       settleTimeoutMs: 1000,
     });
+
+    // quand
     await runner.start();
     await until(() => states.some(state => state.phase === 'awaiting_submit'));
     runner.stop();
 
+    // alors
     // Cases multiples, liste maison, radios, listes aux libellés propres à Horizon.
     expect(['hz-immat-1', 'hz-immat-2', 'hz-immat-3'].map(id => byId(id).value)).toEqual(['AB', '123', 'CD']);
     expect(byId<HTMLSelectElement>('hz-categorie').value).toBe('VP');
@@ -249,18 +270,24 @@ describe('Extranet de démonstration Horizon Assurances', () => {
     // L'extension n'a pas soumis : le courtier clique lui-même sur « Calculer la cotisation ».
     expect(sessionStorage.getItem('horizon-projet-auto')).toBeNull();
 
+    // quand
     vi.useFakeTimers();
     document.querySelector<HTMLButtonElement>('#hz-projet button[type="submit"]')!.click();
+
+    // alors
     const saved = JSON.parse(sessionStorage.getItem('horizon-projet-auto') ?? '{}');
     expect(saved).toMatchObject({ ancienneteMois: '48', permisDetenus: ['B'], immatriculation: 'AB-123-CD', dmec: '2021-06-15', condNaissance: '1990-04-18', garage: 'RUE', crm: '0.85', telephone: '0612345678' });
     vi.clearAllTimers();
     vi.useRealTimers();
 
+    // quand
     // Page « Votre cotisation » : calculée à partir des réponses, puis lue par le moteur.
     load('cotisation.html');
     runApp();
     const shown = (id: string) => Number(byId(id).textContent!.replace(/[^\d,]/g, '').replace(',', '.'));
     const extraction = extractFromDom(document);
+
+    // alors
     expect(detectResultPage(extraction, 0)).toBe('found');
     expect(extraction.offer.premiumAnnual).toBe(shown('hz-annuelle'));
     expect(extraction.offer.premiumMonthly).toBe(shown('hz-mensuelle'));

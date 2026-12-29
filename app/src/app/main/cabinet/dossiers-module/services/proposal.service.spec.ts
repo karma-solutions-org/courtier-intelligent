@@ -14,20 +14,25 @@ describe('ProposalService', () => {
     service = TestBed.inject(ProposalService);
   });
 
-  it("envoie la proposition par email via la function d'envoi", async () => {
+  it("doit envoyer la proposition par email via la function d'envoi", async () => {
+    // étant donné
     backend.givenResponse('propositions-envoyer', { status: 'proposition_envoyee' });
 
+    // alors
     expect(await firstValueFrom(service.send('d1', 'client@test.fr', 'Bonjour'))).toEqual({ status: 'proposition_envoyee' });
     expect(backend.calls).toEqual([
       { name: 'propositions-envoyer', data: { dossierId: 'd1', to: 'client@test.fr', message: 'Bonjour' } },
     ]);
   });
 
-  it("enregistre la réponse de l'assuré avec le contrat souscrit", async () => {
+  it("doit enregistrer la réponse de l'assuré avec le contrat souscrit", async () => {
+    // étant donné
     backend.givenResponse('propositions-enregistrerReponse', { status: 'souscrit' });
 
+    // quand
     await firstValueFrom(service.recordAnswer('d1', { result: 'souscrit', contractNumber: 'C-1', effectiveDate: '2027-01-01' }));
 
+    // alors
     expect(backend.calls[0]).toEqual({
       name: 'propositions-enregistrerReponse',
       data: { dossierId: 'd1', result: 'souscrit', contractNumber: 'C-1', effectiveDate: '2027-01-01' },

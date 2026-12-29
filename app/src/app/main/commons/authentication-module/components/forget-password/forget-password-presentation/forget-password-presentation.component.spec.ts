@@ -19,32 +19,51 @@ async function setup(inputs: Record<string, unknown> = {}) {
 }
 
 describe('ForgetPasswordPresentationComponent', () => {
-  it("envoie l'email saisi", async () => {
+  it("doit émettre l'email saisi quand le courtier envoie le formulaire", async () => {
+    // étant donné
     const t = await setup();
+
+    // quand
     await t.email.fill('lea@cabinet.fr');
     await t.submit.click();
+
+    // alors
     expect(t.sent).toEqual(['lea@cabinet.fr']);
   });
 
-  it('email vide ou invalide : signalé, rien ne part', async () => {
+  it("doit signaler l'email vide puis invalide, sans rien émettre, quand le courtier envoie le formulaire", async () => {
+    // étant donné
     const t = await setup();
+
+    // quand
     await t.submit.click();
+
+    // alors
     await expect.element(t.root.getByText(TEXT.emailRequired)).toBeVisible();
 
+    // quand
     await t.email.fill('pas-un-email');
     await t.submit.click();
+
+    // alors
     await expect.element(t.root.getByText(TEXT.emailInvalid)).toBeVisible();
     expect(t.sent).toEqual([]);
   });
 
-  it("lien envoyé : message neutre (ne révèle pas si le compte existe), formulaire masqué", async () => {
+  it('doit afficher un message neutre, qui ne révèle pas si le compte existe, et masquer le formulaire quand le lien est envoyé', async () => {
+    // étant donné
     const t = await setup({ emailSent: true });
+
+    // alors
     await expect.element(t.root.getByRole('status')).toHaveTextContent(TEXT.success);
     await expect.element(t.email).not.toBeInTheDocument();
   });
 
-  it("affiche l'erreur, bloque l'envoi pendant le traitement, et ramène à la connexion", async () => {
+  it("doit afficher l'erreur, bloquer l'envoi pendant le traitement et ramener à la connexion", async () => {
+    // étant donné
     const t = await setup({ error: 'Trop de tentatives.', isPending: true });
+
+    // alors
     await expect.element(t.root.getByRole('alert')).toHaveTextContent('Trop de tentatives.');
     await expect.element(t.root.getByRole('button', { name: 'Traitement en cours' })).toBeDisabled();
     await expect.element(t.root.getByRole('link', { name: TEXT.backToSignin })).toHaveAttribute('href', '/connexion');

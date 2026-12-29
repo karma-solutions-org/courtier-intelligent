@@ -26,16 +26,33 @@ const AI_ANSWER = JSON.stringify({
 });
 
 describe('Lecture de la mise en page par l’IA', () => {
-  it('se déclenche sur un formulaire mal lu par les règles, pas sur un formulaire propre', () => {
-    expect(needsLayoutReading(setup())).toBe(true);
-    document.body.innerHTML = '<label for="n">Nom</label><input id="n" name="nom" /><label for="v">Ville</label><input id="v" name="ville" />';
-    expect(needsLayoutReading(analyzeForm(document))).toBe(false);
+  it('doit se déclencher sur un formulaire mal lu par les règles', () => {
+    // quand
+    const needed = needsLayoutReading(setup());
+
+    // alors
+    expect(needed).toBe(true);
   });
 
-  it('corrige les options, le libellé et regroupe les trois cases en une date', async () => {
+  it('doit ne pas se déclencher sur un formulaire propre', () => {
+    // étant donné
+    document.body.innerHTML = '<label for="n">Nom</label><input id="n" name="nom" /><label for="v">Ville</label><input id="v" name="ville" />';
+
+    // quand
+    const needed = needsLayoutReading(analyzeForm(document));
+
+    // alors
+    expect(needed).toBe(false);
+  });
+
+  it('doit corriger les options, le libellé et regrouper les trois cases en une date', async () => {
+    // étant donné
     const analysis = setup();
+
+    // quand
     const refined = applyLayout(analysis, parseLayoutResponse(AI_ANSWER, analysis));
 
+    // alors
     const civilite = refined.fields.find(f => f.key === 'radio:osexe')!;
     expect(civilite.label).toBe('Civilité');
     expect(civilite.options.map(o => o.label)).toEqual(['Monsieur', 'Madame']);
@@ -44,12 +61,19 @@ describe('Lecture de la mise en page par l’IA', () => {
     expect(refined.fields).toHaveLength(2);
     expect(refined.fingerprint).toBe(analysis.fingerprint);
 
-    expect((await fillField(date, refined.elements.get(date.key)!, '1985-10-16')).status).toBe('filled');
+    // quand
+    const filled = await fillField(date, refined.elements.get(date.key)!, '1985-10-16');
+
+    // alors
+    expect(filled.status).toBe('filled');
     expect([...document.querySelectorAll<HTMLInputElement>('input[type=text]')].map(i => i.value)).toEqual(['16', '10', '1985']);
   });
 
-  it('ne croit pas l’IA sur parole : clé inconnue, valeur inventée, groupe impossible', () => {
+  it('doit ne pas croire l’IA sur parole : clé inconnue, valeur inventée, groupe impossible', () => {
+    // étant donné
     const analysis = setup();
+
+    // quand
     const layout = parseLayoutResponse(
       JSON.stringify({
         labels: { 'radio:inconnu': 'X', 'radio:osexe': '' },
@@ -62,22 +86,35 @@ describe('Lecture de la mise en page par l’IA', () => {
       }),
       analysis,
     );
+    const notJson = parseLayoutResponse('pas du JSON', analysis);
+
+    // alors
     expect(layout).toEqual({ labels: {}, options: {}, groups: [] });
-    expect(parseLayoutResponse('pas du JSON', analysis)).toEqual({ labels: {}, options: {}, groups: [] });
+    expect(notJson).toEqual({ labels: {}, options: {}, groups: [] });
   });
 
-  it('n’envoie aucune donnée client, même si la page en affiche près d’un champ', () => {
+  it('doit n’envoyer aucune donnée client, même si la page en affiche près d’un champ', () => {
+    // étant donné
     document.body.innerHTML = `${UNSEEN}<p>Dossier de LAABIDI <input type="text" name="ref" /> 06 12 34 56 78</p>`;
+
+    // quand
     const request = buildLayoutRequest(analyzeForm(document), { 'client.lastName': 'LAABIDI' });
+
+    // alors
     const content = request.messages[0].content;
     expect(request.purpose).toBe('layout');
     expect(content).not.toMatch(/LAABIDI|06 12 34/);
     expect(content).toContain('Monsieur'); // le texte des options, lui, est bien envoyé
   });
 
-  it('une panne de l’IA laisse l’analyse telle quelle', async () => {
+  it('doit laisser l’analyse telle quelle quand l’IA est en panne', async () => {
+    // étant donné
     const analysis = setup();
+
+    // quand
     const { layout, used } = await readLayoutWithAi(analysis, vi.fn().mockRejectedValue(new Error('quota')));
+
+    // alors
     expect(used).toBe(false);
     expect(applyLayout(analysis, layout)).toBe(analysis);
   });

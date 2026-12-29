@@ -1,12 +1,15 @@
 @if (loading()) {
   <p class="message">{{ loadingMessage() }}</p>
 } @else if (rows().length) {
-  <div class="table-scroll">
+  <!-- Focusable : au clavier, on fait défiler le tableau quand il déborde (WCAG 2.1.1). -->
+  <div class="table-scroll" tabindex="0">
     <table>
       <thead>
         <tr>
           @for (column of columns(); track column.key) {
-            <th scope="col" [style.width]="column.width" [attr.data-align]="column.align">{{ column.label }}</th>
+            <th scope="col" [style.width]="column.width" [attr.data-align]="column.align">
+              {{ column.label }}
+            </th>
           }
         </tr>
       </thead>
@@ -24,7 +27,9 @@
             @for (column of columns(); track column.key) {
               <td [attr.data-align]="column.align" [class.mono]="column.mono">
                 @if (templates().get(column.key); as template) {
-                  <ng-container *ngTemplateOutlet="template; context: { $implicit: row, index: index }" />
+                  <ng-container
+                    *ngTemplateOutlet="template; context: { $implicit: row, index: index }"
+                  />
                 } @else {
                   {{ valueOf(row, column.key) }}
                 }

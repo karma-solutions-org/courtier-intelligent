@@ -4,12 +4,14 @@ import { page } from 'vitest/browser';
 import { NotFoundPresentationComponent } from './not-found-presentation.component';
 
 describe('NotFoundPresentationComponent', () => {
-  it("explique l'erreur et ramène à l'accueil", async () => {
+  it("doit expliquer l'erreur et ramener à l'accueil", async () => {
+    // étant donné
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(NotFoundPresentationComponent);
     await fixture.whenStable();
     const root = page.elementLocator(fixture.nativeElement);
 
+    // alors
     await expect.element(root.getByText('404')).toBeVisible();
     await expect.element(root.getByRole('heading', { name: "Cette page n'existe pas" })).toBeVisible();
     await expect.element(root.getByRole('img', { name: 'Courtier Intelligent' })).toBeVisible();

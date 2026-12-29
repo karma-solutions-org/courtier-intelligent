@@ -26,57 +26,85 @@ describe('ChromeExtensionProvider', () => {
     vi.useRealTimers();
   });
 
-  it("envoie PING à l'extension et lit sa version dans la réponse PONG", async () => {
+  it("doit envoyer PING à l'extension et lire sa version dans la réponse PONG", async () => {
+    // étant donné
     const sent: unknown[] = [];
     stubChrome((id, message, callback) => {
       sent.push([id, message]);
       callback({ type: 'PONG', version: '0.2.0' });
     });
 
-    expect(await firstValueFrom(provider.ping())).toEqual({ status: 'installed', version: '0.2.0', signedIn: false, uid: null });
+    // quand
+    const status = await firstValueFrom(provider.ping());
+
+    // alors
+    expect(status).toEqual({ status: 'installed', version: '0.2.0', signedIn: false, uid: null });
     expect(sent).toEqual([['abcdefghijklmnopabcdefghijklmnop', { type: 'PING' }]]);
   });
 
-  it("lit dans le PONG si l'extension est connectée, et à quel compte", async () => {
+  it("doit lire dans le PONG si l'extension est connectée, et à quel compte", async () => {
+    // étant donné
     stubChrome((_id, _message, callback) => callback({ type: 'PONG', version: '0.2.0', signedIn: true, uid: 'u1' }));
 
-    expect(await firstValueFrom(provider.ping())).toEqual({ status: 'installed', version: '0.2.0', signedIn: true, uid: 'u1' });
+    // quand
+    const status = await firstValueFrom(provider.ping());
+
+    // alors
+    expect(status).toEqual({ status: 'installed', version: '0.2.0', signedIn: true, uid: 'u1' });
   });
 
   describe('connect', () => {
-    it("transmet le jeton et l'appareil à l'extension (CONNECT) et lit la réussite", async () => {
+    it("doit transmettre le jeton et l'appareil à l'extension (CONNECT) et lire la réussite", async () => {
+      // étant donné
       const sent: unknown[] = [];
       stubChrome((id, message, callback) => {
         sent.push([id, message]);
         callback({ type: 'CONNECTED', uid: 'u1' });
       });
 
-      expect(await firstValueFrom(provider.connect('jeton', 'appareil-1'))).toEqual({ ok: true });
+      // quand
+      const result = await firstValueFrom(provider.connect('jeton', 'appareil-1'));
+
+      // alors
+      expect(result).toEqual({ ok: true });
       expect(sent).toEqual([['abcdefghijklmnopabcdefghijklmnop', { type: 'CONNECT', token: 'jeton', deviceId: 'appareil-1' }]]);
     });
 
-    it("rapporte le message de refus de l'extension", async () => {
+    it("doit rapporter le message de refus quand l'extension refuse la connexion", async () => {
+      // étant donné
       stubChrome((_id, _message, callback) => callback({ type: 'CONNECT_FAILED', message: 'Mauvais appareil.' }));
 
-      expect(await firstValueFrom(provider.connect('jeton', 'appareil-1'))).toEqual({ ok: false, message: 'Mauvais appareil.' });
+      // quand
+      const result = await firstValueFrom(provider.connect('jeton', 'appareil-1'));
+
+      // alors
+      expect(result).toEqual({ ok: false, message: 'Mauvais appareil.' });
     });
 
-    it("échoue proprement quand l'extension est injoignable", async () => {
+    it("doit échouer proprement quand l'extension est injoignable", async () => {
+      // étant donné
       stubChrome((_id, _message, callback, runtime) => {
         runtime.lastError = { message: 'Could not establish connection' };
         callback(undefined);
       });
 
-      expect(await firstValueFrom(provider.connect('jeton', 'appareil-1'))).toMatchObject({ ok: false });
+      // quand
+      const result = await firstValueFrom(provider.connect('jeton', 'appareil-1'));
+
+      // alors
+      expect(result).toMatchObject({ ok: false });
     });
 
-    it("échoue après le délai quand l'extension ne répond jamais", async () => {
+    it("doit échouer après le délai quand l'extension ne répond jamais", async () => {
+      // étant donné
       vi.useFakeTimers();
       stubChrome(() => undefined);
 
+      // quand
       const result = firstValueFrom(provider.connect('jeton', 'appareil-1'));
       await vi.advanceTimersByTimeAsync(20_100);
 
+      // alors
       expect(await result).toMatchObject({ ok: false });
     });
   });
@@ -84,83 +112,131 @@ describe('ChromeExtensionProvider', () => {
   describe('openExtranets', () => {
     const extranets = [{ insurerId: 'oyat', url: 'https://www.oyat.fr/' }];
 
-    it("demande à l'extension d'ouvrir les extranets du dossier et lit ceux ouverts", async () => {
+    it("doit demander à l'extension d'ouvrir les extranets du dossier et lire ceux ouverts", async () => {
+      // étant donné
       const sent: unknown[] = [];
       stubChrome((_id, message, callback) => {
         sent.push(message);
         (callback as (response: unknown) => void)({ type: 'EXTRANETS_OPENED', opened: ['oyat'], refused: [] });
       });
 
-      expect(await firstValueFrom(provider.openExtranets('d1', extranets))).toEqual({ ok: true, opened: ['oyat'], refused: [] });
+      // quand
+      const result = await firstValueFrom(provider.openExtranets('d1', extranets));
+
+      // alors
+      expect(result).toEqual({ ok: true, opened: ['oyat'], refused: [] });
       expect(sent).toEqual([{ type: 'OPEN_EXTRANETS', dossierId: 'd1', extranets }]);
     });
 
-    it("rapporte le refus de l'extension (non connectée)", async () => {
+    it("doit rapporter le refus de l'extension quand elle n'est pas connectée", async () => {
+      // étant donné
       stubChrome((_id, _message, callback) => callback({ type: 'OPEN_FAILED', message: "Connectez l'extension." }));
 
-      expect(await firstValueFrom(provider.openExtranets('d1', extranets))).toEqual({ ok: false, message: "Connectez l'extension." });
+      // quand
+      const result = await firstValueFrom(provider.openExtranets('d1', extranets));
+
+      // alors
+      expect(result).toEqual({ ok: false, message: "Connectez l'extension." });
     });
 
-    it("une extension trop ancienne (réponse inconnue) : échec expliqué", async () => {
+    it("doit expliquer l'échec quand l'extension est trop ancienne (réponse inconnue)", async () => {
+      // étant donné
       stubChrome((_id, _message, callback) => callback(undefined));
 
-      expect(await firstValueFrom(provider.openExtranets('d1', extranets))).toEqual({ ok: false, message: OPEN_FAILED_MESSAGE });
+      // quand
+      const result = await firstValueFrom(provider.openExtranets('d1', extranets));
+
+      // alors
+      expect(result).toEqual({ ok: false, message: OPEN_FAILED_MESSAGE });
     });
   });
 
-  it("conclut « absente » quand Chrome signale que l'extension est injoignable (lastError)", async () => {
+  it("doit conclure « absente » quand Chrome signale que l'extension est injoignable (lastError)", async () => {
+    // étant donné
     stubChrome((_id, _message, callback, runtime) => {
       runtime.lastError = { message: 'Could not establish connection' };
       callback(undefined);
     });
 
-    expect(await firstValueFrom(provider.ping())).toEqual({ status: 'absent' });
+    // quand
+    const status = await firstValueFrom(provider.ping());
+
+    // alors
+    expect(status).toEqual({ status: 'absent' });
   });
 
-  it("conclut « absente » quand la réponse n'est pas un PONG", async () => {
+  it("doit conclure « absente » quand la réponse n'est pas un PONG", async () => {
+    // étant donné
     stubChrome((_id, _message, callback) => callback({ type: 'AUTRE' }));
 
-    expect(await firstValueFrom(provider.ping())).toEqual({ status: 'absent' });
+    // quand
+    const status = await firstValueFrom(provider.ping());
+
+    // alors
+    expect(status).toEqual({ status: 'absent' });
   });
 
-  it("conclut « absente » quand l'envoi lève une erreur", async () => {
+  it("doit conclure « absente » quand l'envoi lève une erreur", async () => {
+    // étant donné
     stubChrome(() => {
       throw new Error('Invalid extension id');
     });
 
-    expect(await firstValueFrom(provider.ping())).toEqual({ status: 'absent' });
+    // quand
+    const status = await firstValueFrom(provider.ping());
+
+    // alors
+    expect(status).toEqual({ status: 'absent' });
   });
 
-  it("conclut « absente » quand l'extension ne répond jamais", async () => {
+  it("doit conclure « absente » quand l'extension ne répond jamais", async () => {
+    // étant donné
     vi.useFakeTimers();
     stubChrome(() => undefined);
 
+    // quand
     const result = firstValueFrom(provider.ping());
     await vi.advanceTimersByTimeAsync(2100);
 
+    // alors
     expect(await result).toEqual({ status: 'absent' });
   });
 
-  it("sans identifiant d'extension configuré, la détection est désactivée", async () => {
+  it("doit désactiver la détection quand aucun identifiant d'extension n'est configuré", async () => {
+    // étant donné
     environment.extensionId = '';
     stubChrome(() => {
       throw new Error("ne doit pas être appelé");
     });
 
-    expect(await firstValueFrom(provider.ping())).toEqual({ status: 'unconfigured' });
+    // quand
+    const status = await firstValueFrom(provider.ping());
+
+    // alors
+    expect(status).toEqual({ status: 'unconfigured' });
   });
 
-  it('un navigateur Chromium sans chrome.runtime (extension non installée) : absente', async () => {
+  it('doit conclure « absente » sur un navigateur Chromium sans chrome.runtime (extension non installée)', async () => {
+    // étant donné
     vi.stubGlobal('chrome', undefined);
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Windows NT 10.0) Chrome/130.0 Safari/537.36');
 
-    expect(await firstValueFrom(provider.ping())).toEqual({ status: 'absent' });
+    // quand
+    const status = await firstValueFrom(provider.ping());
+
+    // alors
+    expect(status).toEqual({ status: 'absent' });
   });
 
-  it('un navigateur sans extensions Chrome (Firefox, Safari) : non supporté', async () => {
+  it('doit conclure « non supporté » sur un navigateur sans extensions Chrome (Firefox, Safari)', async () => {
+    // étant donné
     vi.stubGlobal('chrome', undefined);
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Macintosh) Gecko/20100101 Firefox/130.0');
 
-    expect(await firstValueFrom(provider.ping())).toEqual({ status: 'unsupported' });
+    // quand
+    const status = await firstValueFrom(provider.ping());
+
+    // alors
+    expect(status).toEqual({ status: 'unsupported' });
   });
 });

@@ -14,10 +14,14 @@ concurrency:
 jobs:
   linting:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     permissions:
       contents: read
       packages: read
+    # The Angular app lives in app/, beside the extension and the rules tests.
+    defaults:
+      run:
+        working-directory: app
 
     steps:
       - name: Checkout repository
@@ -33,10 +37,16 @@ jobs:
       - name: Set up project
         uses: ./.github/actions/setup
         with:
+          working-directory: app
           registry-url: 'https://npm.pkg.github.com'
 
-      - name: Linting
+      # ESLint (angular-eslint), with the bans of PROJECT_ARCHITECTURE.md § 1 as rules.
+      - name: Lint
         run: npm run lint
+
+      # docs/ (D-03): the decisions index is up to date, and the docs are formatted.
+      - name: Check docs
+        run: npm run docs:check
 
       - name: Check formatting
         if: ${{ github.ref != 'refs/heads/main' && !contains(github.ref, 'release-please') }}

@@ -24,10 +24,12 @@ describe('SignupContainerComponent', () => {
     return page.elementLocator(fixture.nativeElement);
   }
 
-  it("repart d'un état propre et transmet l'inscription au store", async () => {
+  it("doit repartir d'un état propre et transmettre l'inscription au store quand le courtier crée son compte", async () => {
+    // étant donné
     const root = await open();
     expect(store.resetStatus).toHaveBeenCalled();
 
+    // quand
     await root.getByRole('textbox', { name: /^Nom du cabinet/ }).fill('Cabinet Martin');
     await root.getByRole('textbox', { name: /^Nom complet/ }).fill('Léa Martin');
     await root.getByRole('textbox', { name: /^Email/ }).fill('lea@b.fr');
@@ -35,6 +37,7 @@ describe('SignupContainerComponent', () => {
     await root.getByLabelText(/^Confirmer le mot de passe/).fill('motdepasse123');
     await root.getByRole('button', { name: 'Créer mon compte' }).click();
 
+    // alors
     expect(store.signUp).toHaveBeenCalledWith({
       cabinetName: 'Cabinet Martin',
       displayName: 'Léa Martin',
@@ -43,8 +46,11 @@ describe('SignupContainerComponent', () => {
     });
   });
 
-  it("venu d'un lien d'invitation : pas de cabinet à créer", async () => {
+  it("doit masquer le nom du cabinet à créer quand le courtier vient d'un lien d'invitation", async () => {
+    // étant donné
     const root = await open('/invitation?cabinet=c1&invitation=i1');
+
+    // alors
     await expect.element(root.getByRole('textbox', { name: /^Nom du cabinet/ })).not.toBeInTheDocument();
   });
 });

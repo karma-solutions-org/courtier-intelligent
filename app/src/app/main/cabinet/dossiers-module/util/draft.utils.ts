@@ -1,5 +1,5 @@
-import { CanonicalData, CanonicalPath, OcrField, QuestionnaireSection } from '@shared';
-import { mergeOcrFields, needsConfirmation } from './documents.utils';
+import { CanonicalData, CanonicalPath, isAnswered, OcrField, QuestionnaireSection } from '@shared';
+import { fieldsOfDossier, mergeOcrFields, needsConfirmation, withSamePersonBirthDate } from './documents.utils';
 
 /** Section affichée, bornée au questionnaire (la reprise peut venir d'un ancien enregistrement). */
 export function boundedSectionIndex(index: number, sectionCount: number): number {
@@ -36,9 +36,17 @@ export function missingInSection(sections: QuestionnaireSection[], missing: Cano
  * du dossier (une question `extra.*` d'un extranet non choisi serait refusée par le serveur).
  */
 export function clientPieceAnswers(fields: OcrField[], answers: CanonicalData, sections: QuestionnaireSection[]): OcrField[] {
-  const paths = new Set(sections.flatMap((section) => section.questions).map((question) => question.canonicalPath));
-  const isEmpty = (path: CanonicalPath) => answers[path] === undefined || answers[path] === null || answers[path] === '';
-  return mergeOcrFields(fields).filter(
-    (field) => paths.has(field.canonicalPath) && !needsConfirmation(field) && isEmpty(field.canonicalPath),
+  return emptyFieldsRead(fields, answers, sections).filter((field) => !needsConfirmation(field));
+}
+
+/** Valeurs lues mais incertaines, pour des champs encore vides : montrées au courtier, qui les confirme ou non. */
+export function clientPieceAnswersToConfirm(fields: OcrField[], answers: CanonicalData, sections: QuestionnaireSection[]): OcrField[] {
+  return emptyFieldsRead(fields, answers, sections).filter(needsConfirmation);
+}
+
+/** Meilleure lecture de chaque question du dossier encore vide. */
+function emptyFieldsRead(fields: OcrField[], answers: CanonicalData, sections: QuestionnaireSection[]): OcrField[] {
+  return fieldsOfDossier(withSamePersonBirthDate(mergeOcrFields(fields), answers), sections).filter(
+    (field) => !isAnswered(answers[field.canonicalPath]),
   );
 }

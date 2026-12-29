@@ -14,45 +14,57 @@ function render(events: DossierEvent[]): string {
 }
 
 describe('DossierTimelinePresentationComponent', () => {
-  it("affiche l'ajout d'assureurs pendant la tarification, avec leurs noms et les questions ajoutées", () => {
+  it("doit afficher l'ajout d'assureurs pendant la tarification, avec leurs noms et les questions ajoutées", () => {
+    // étant donné
     const fixture = TestBed.createComponent(DossierTimelinePresentationComponent);
     fixture.componentRef.setInput('events', [
       { id: 'e1', type: 'insurers_added', by: 'u1', data: { insurers: ['horizon'], questions: 2 } } as unknown as DossierEvent,
     ]);
     fixture.componentRef.setInput('insurerNames', new Map([['horizon', 'Horizon Assurances']]));
+
+    // quand
     fixture.detectChanges();
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
 
+    // alors
     expect(text).toContain('Assureur(s) ajouté(s) pendant la tarification');
     expect(text).toContain('Horizon Assurances · 2 question(s) ajoutée(s)');
   });
 
-  it('signale un dossier créé à partir du dossier précédent du client', () => {
+  it('doit signaler un dossier créé à partir du dossier précédent du client', () => {
+    // quand
     const text = render([
       { id: 'c', type: 'created', by: 'u1', data: { reference: '2026-000009', reusedFrom: '2026-000003' } } as unknown as DossierEvent,
     ]);
 
+    // alors
     expect(text).toContain('2026-000009 · véhicule, conducteur et antécédents repris du dossier 2026-000003');
   });
 
-  describe('changement de statut automatique', () => {
-    it("n'explique pas le passage normal en tarification par une information retirée", () => {
+  describe('étant donné un changement de statut automatique', () => {
+    it("doit ne pas expliquer le passage normal en tarification par une information retirée", () => {
+      // quand
       const text = render([statusChange('besoin_valide', 'tarification')]);
 
+      // alors
       expect(text).toContain('changement automatique');
       expect(text).not.toContain('information obligatoire a été retirée');
     });
 
-    it('explique un retour à une étape précédente', () => {
+    it('doit expliquer un retour à une étape précédente', () => {
+      // quand
       const text = render([statusChange('besoin_valide', 'complet')]);
 
+      // alors
       expect(text).toContain('une information obligatoire a été retirée');
     });
+  });
 
-    it("n'affiche rien pour un changement fait par le courtier", () => {
-      const text = render([statusChange('complet', 'besoin_valide', false)]);
+  it("doit ne rien afficher de tel pour un changement de statut fait par le courtier", () => {
+    // quand
+    const text = render([statusChange('complet', 'besoin_valide', false)]);
 
-      expect(text).not.toContain('changement automatique');
-    });
+    // alors
+    expect(text).not.toContain('changement automatique');
   });
 });

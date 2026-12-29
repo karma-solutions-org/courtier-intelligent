@@ -65,7 +65,8 @@ describe('DossiersStore', () => {
   afterEach(() => vi.useRealTimers());
 
   describe('chargement', () => {
-    it('lit la première tranche de dossiers, les assurés, les membres et les produits du cabinet', () => {
+    it('doit lire la première tranche de dossiers, les assurés, les membres et les produits du cabinet', () => {
+      // alors
       expect(service.watchDossiersPage).toHaveBeenCalledExactlyOnceWith('c1', PAGE_SIZE);
       expect(store.dossiers()).toHaveLength(2);
       expect(store.hasMore()).toBe(true);
@@ -75,57 +76,75 @@ describe('DossiersStore', () => {
       expect(store.products()).toHaveLength(3);
     });
 
-    it("une tranche refusée affiche l'erreur et marque le chargement terminé", () => {
+    it("doit afficher l'erreur et marquer le chargement terminé quand une tranche est refusée", () => {
+      // quand
       page$.error({ code: 'permission-denied', message: 'Missing or insufficient permissions.' });
 
+      // alors
       expect(store.error()).toContain('droits');
       expect(store.loaded()).toBe(true);
     });
 
-    it("sans cabinet, n'écoute rien", () => {
+    it("doit ne rien écouter quand il n'y a pas de cabinet", () => {
+      // étant donné
       service.watchDossiersPage.mockClear();
+
+      // quand
       cabinetId.set(null);
       TestBed.tick();
 
+      // alors
       expect(service.watchDossiersPage).not.toHaveBeenCalled();
     });
   });
 
-  describe('défilement infini (Firestore)', () => {
+  describe('étant donné une liste sans filtre (défilement infini sur la tranche Firestore)', () => {
     beforeEach(async () => {
       // Aucun filtre : pas de recherche, la liste affiche la tranche Firestore.
       store.setFilter({ mine: false });
       await searchDelay();
     });
 
-    it('demande une tranche de plus à la fin du défilement, une seule fois tant qu’elle n’est pas arrivée', () => {
+    it('doit demander une tranche de plus à la fin du défilement, une seule fois tant qu’elle n’est pas arrivée', () => {
+      // étant donné
       const next$ = new Subject<{ dossiers: Dossier[]; hasMore: boolean }>();
       service.watchDossiersPage.mockReturnValueOnce(next$);
+
+      // quand
       store.loadMore();
       store.loadMore();
       TestBed.tick();
 
+      // alors
       expect(store.limit()).toBe(2 * PAGE_SIZE);
       expect(store.loadingMore()).toBe(true);
       expect(service.watchDossiersPage).toHaveBeenLastCalledWith('c1', 2 * PAGE_SIZE);
 
+      // quand
       next$.next({ dossiers: [dossier('d1')], hasMore: false });
+      // alors
       expect(store.loadingMore()).toBe(false);
       expect(store.canLoadMore()).toBe(false);
     });
 
-    it('ne demande rien quand Firestore n’a plus de dossiers', () => {
+    it('doit ne rien demander quand Firestore n’a plus de dossiers', () => {
+      // étant donné
       page$.next({ dossiers: [dossier('d1')], hasMore: false });
+
+      // quand
       store.loadMore();
 
+      // alors
       expect(store.limit()).toBe(PAGE_SIZE);
     });
   });
 
   describe('recherche (Elasticsearch)', () => {
-    it('cherche « Mes dossiers » au démarrage : résultats en direct, puis les dossiers chargés pas encore indexés', async () => {
+    it('doit chercher « Mes dossiers » au démarrage : résultats en direct, puis les dossiers chargés pas encore indexés', async () => {
+      // quand
       await searchDelay();
 
+      // alors
       expect(service.search).toHaveBeenCalledExactlyOnceWith({
         q: '',
         size: PAGE_SIZE,
@@ -139,144 +158,195 @@ describe('DossiersStore', () => {
       expect(store.searching()).toBe(false);
     });
 
-    it('attend la fin de la frappe : une seule recherche pour plusieurs changements rapprochés', async () => {
+    it('doit attendre la fin de la frappe : une seule recherche pour plusieurs changements rapprochés', async () => {
+      // étant donné
       await searchDelay();
       service.search.mockClear();
 
+      // quand
       store.setFilter({ query: 'Dup' });
       TestBed.tick();
       await vi.advanceTimersByTimeAsync(100);
       store.setFilter({ query: 'Dupont' });
       await searchDelay();
 
+      // alors
       expect(service.search).toHaveBeenCalledOnce();
       expect(service.search.mock.calls[0][0].q).toBe('Dupont');
     });
 
-    it('des espaces ajoutés autour du texte ne relancent pas la recherche', async () => {
+    it('doit ne pas relancer la recherche quand des espaces sont ajoutés autour du texte', async () => {
+      // étant donné
       store.setFilter({ query: 'Dupont' });
       await searchDelay();
       service.search.mockClear();
 
+      // quand
       store.setFilter({ query: ' Dupont ' });
       await searchDelay();
 
+      // alors
       expect(service.search).not.toHaveBeenCalled();
     });
 
-    it('filtre par courtier quand « Mes dossiers » est décoché', async () => {
+    it('doit filtrer par courtier quand « Mes dossiers » est décoché', async () => {
+      // quand
       store.setFilter({ mine: false, assignedTo: 'u2', status: 'complet' });
       await searchDelay();
 
+      // alors
       expect(service.search).toHaveBeenLastCalledWith(expect.objectContaining({ assignedTo: 'u2', status: 'complet' }));
     });
 
-    it('service indisponible : repli sur les dossiers chargés, filtrés localement (nom du client compris)', async () => {
+    it('doit se replier sur les dossiers chargés, filtrés localement (nom du client compris), quand le service est indisponible', async () => {
+      // étant donné
       service.search.mockReturnValue(throwError(() => new Error('down')));
+
+      // quand
       store.setFilter({ mine: false, query: 'curie' });
       await searchDelay();
 
+      // alors
       expect(store.searchUnavailable()).toBe(true);
       expect(store.searchResults()).toBeNull();
       expect(store.filtered().map((d) => d.id)).toEqual(['d2']);
     });
 
-    it('pagine les résultats : une page pleine laisse supposer une suite, demandée à la fin du défilement', async () => {
+    it('doit paginer les résultats : une page pleine laisse supposer une suite, demandée à la fin du défilement', async () => {
+      // étant donné
       service.search.mockReturnValue(of(Array.from({ length: PAGE_SIZE }, (_, i) => `r${i}`)));
       await searchDelay();
 
+      // alors
       expect(store.canLoadMore()).toBe(true);
 
+      // quand
       store.loadMore();
+      // alors
       expect(store.searchLimit()).toBe(2 * PAGE_SIZE);
       expect(store.loadingMore()).toBe(true);
 
+      // quand
       await searchDelay();
+      // alors
       expect(service.search).toHaveBeenLastCalledWith(expect.objectContaining({ size: 2 * PAGE_SIZE }));
       expect(store.loadingMore()).toBe(false);
     });
 
-    it('un nouveau filtre repart de la première page de résultats', async () => {
+    it('doit repartir de la première page de résultats quand le filtre change', async () => {
+      // étant donné
       service.search.mockReturnValue(of(Array.from({ length: PAGE_SIZE }, (_, i) => `r${i}`)));
       await searchDelay();
       store.loadMore();
 
+      // quand
       store.setFilter({ productId: 'mrh' });
+      // alors
       expect(store.searchLimit()).toBe(PAGE_SIZE);
 
+      // quand
       store.loadMore();
       store.resetFilter();
+      // alors
       expect(store.filter().mine).toBe(true);
       expect(store.searchLimit()).toBe(PAGE_SIZE);
     });
 
-    it('sans filtre, la recherche est abandonnée et la liste revient à la tranche Firestore', async () => {
+    it('doit abandonner la recherche et revenir à la tranche Firestore quand il n’y a plus de filtre', async () => {
+      // étant donné
       await searchDelay();
+
+      // quand
       store.setFilter({ mine: false });
       await searchDelay();
 
+      // alors
       expect(store.searchResults()).toBeNull();
       expect(store.filtered().map((d) => d.id)).toEqual(['d1', 'd2']);
     });
   });
 
   describe('données de référence', () => {
-    it('nomme les membres (nom, sinon email, sinon identifiant) et ne propose que les actifs', () => {
+    it('doit nommer les membres (nom, sinon email, sinon identifiant) et ne proposer que les actifs', () => {
+      // alors
       expect(store.memberNames().get('u1')).toBe('Membre u1');
       expect(store.memberNames().get('u3')).toBe('u3');
       expect(store.activeMembers().map((m) => m.id)).toEqual(['u1', 'u3']);
     });
 
-    it('produits proposés : actifs au catalogue, puis restreints à ceux activés par le cabinet', () => {
+    it('doit proposer les produits actifs au catalogue', () => {
+      // alors
       expect(store.availableProducts().map((p) => p.id)).toEqual(['auto', 'mrh']);
+    });
 
+    it('doit restreindre les produits proposés à ceux activés par le cabinet', () => {
+      // quand
       cabinet.set({ enabledProducts: ['mrh'] } as Cabinet);
+
+      // alors
       expect(store.availableProducts().map((p) => p.id)).toEqual(['mrh']);
     });
 
-    it("nomme l'assuré d'un dossier, « — » s'il est inconnu", () => {
+    it("doit nommer l'assuré d'un dossier, « — » s'il est inconnu", () => {
+      // alors
       expect(store.assureName('a1')).toBe('Jean Dupont');
       expect(store.assureName('inconnu')).toBe('—');
     });
 
-    it("propose au plus 8 assurés à l'étape 1, filtrés par la recherche", () => {
+    it("doit proposer au plus 8 assurés à l'étape 1, filtrés par la recherche", () => {
+      // étant donné
       assures.push(...Array.from({ length: 10 }, (_, i) => assure(`x${i}`, 'Paul', `Martin${i}`)));
       cabinetId.set('c2');
       TestBed.tick();
 
+      // alors
       expect(store.assureResults()).toHaveLength(8);
 
+      // quand
       store.setAssureQuery('curie');
+      // alors
       expect(store.assureResults().map((a) => a.id)).toEqual(['a2']);
     });
   });
 
   describe('création', () => {
-    it('crée le dossier et retient son identifiant pour y naviguer', () => {
+    it('doit créer le dossier et retenir son identifiant pour y naviguer', () => {
+      // quand
       store.create({ assureId: 'a1', productId: 'auto' });
 
+      // alors
       expect(service.create).toHaveBeenCalledExactlyOnceWith('a1', 'auto');
       expect(store.createdId()).toBe('new');
       expect(store.isFulfilled()).toBe(true);
 
+      // quand
       store.resetStatus();
+      // alors
       expect(store.createdId()).toBeNull();
       expect(store.requestStatus()).toBe('idle');
     });
 
-    it('ignore un double clic pendant la création', () => {
+    it('doit ignorer un double clic pendant la création', () => {
+      // étant donné
       service.create.mockReturnValueOnce(new Subject());
+
+      // quand
       store.create({ assureId: 'a1', productId: 'auto' });
       store.create({ assureId: 'a1', productId: 'auto' });
 
+      // alors
       expect(service.create).toHaveBeenCalledOnce();
       expect(store.isPending()).toBe(true);
     });
 
-    it('affiche le refus du serveur', () => {
+    it('doit afficher le refus du serveur', () => {
+      // étant donné
       service.create.mockReturnValueOnce(throwError(() => ({ code: 'functions/resource-exhausted', message: 'Quota atteint.' })));
+
+      // quand
       store.create({ assureId: 'a1', productId: 'auto' });
 
+      // alors
       expect(store.error()).toBeTruthy();
       expect(store.createdId()).toBeNull();
     });

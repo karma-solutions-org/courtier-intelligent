@@ -41,7 +41,7 @@ export class PricingTabPresentationComponent {
   readonly summary = input<PricingSummary | null>(null);
 
   readonly launch = output<PricingCard>();
-  readonly cancel = output<PricingCard>();
+  readonly cancelRequested = output<PricingCard>();
   readonly openExtranet = output<PricingCard>();
   readonly answered = output<{ card: PricingCard; answers: CanonicalData }>();
   /** Saisie (ou correction) de l'offre à la main. */

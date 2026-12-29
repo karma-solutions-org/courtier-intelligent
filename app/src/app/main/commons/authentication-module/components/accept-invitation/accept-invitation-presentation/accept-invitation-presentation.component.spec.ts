@@ -21,42 +21,68 @@ async function setup(inputs: Record<string, unknown>) {
 }
 
 describe('AcceptInvitationPresentationComponent', () => {
-  it('lien incomplet : le signale, sans aucune action', async () => {
+  it('doit signaler un lien incomplet, sans aucune action', async () => {
+    // étant donné
     const { root } = await setup({ isValidLink: false });
+
+    // alors
     await expect.element(root.getByRole('alert')).toHaveTextContent(TEXT.invalidLink);
     await expect.element(root.getByRole('button')).not.toBeInTheDocument();
     await expect.element(root.getByRole('link')).not.toBeInTheDocument();
   });
 
-  it('pas connecté : propose de créer son compte ou de se connecter', async () => {
-    const { root } = await setup({ userEmail: null });
-    await expect.element(root.getByText(TEXT.needAccount)).toBeVisible();
-    await expect.element(root.getByRole('link', { name: TEXT.signup })).toHaveAttribute('href', '/inscription');
-    await expect.element(root.getByRole('link', { name: TEXT.signin })).toHaveAttribute('href', '/connexion');
+  describe('étant donné un visiteur pas connecté', () => {
+    it('doit proposer de créer son compte ou de se connecter', async () => {
+      // étant donné
+      const { root } = await setup({ userEmail: null });
+
+      // alors
+      await expect.element(root.getByText(TEXT.needAccount)).toBeVisible();
+      await expect.element(root.getByRole('link', { name: TEXT.signup })).toHaveAttribute('href', '/inscription');
+      await expect.element(root.getByRole('link', { name: TEXT.signin })).toHaveAttribute('href', '/connexion');
+    });
   });
 
-  it('connecté : affiche le compte et permet de rejoindre le cabinet', async () => {
-    const { root, events } = await setup({ userEmail: 'paul@cabinet.fr' });
-    await expect.element(root.getByText('paul@cabinet.fr')).toBeVisible();
-    await root.getByRole('button', { name: TEXT.accept }).click();
-    expect(events).toEqual(['accepted']);
-  });
+  describe('étant donné un courtier connecté', () => {
+    it("doit afficher le compte et émettre l'acceptation quand il rejoint le cabinet", async () => {
+      // étant donné
+      const { root, events } = await setup({ userEmail: 'paul@cabinet.fr' });
+      await expect.element(root.getByText('paul@cabinet.fr')).toBeVisible();
 
-  it("invitation envoyée à une autre adresse : explique et propose de changer de compte (pas d'acceptation)", async () => {
-    const { root, events } = await setup({ userEmail: 'autre@mail.fr', wrongAccount: true });
-    await expect.element(root.getByRole('alert')).toHaveTextContent(TEXT.wrongAccount);
-    await expect.element(root.getByRole('button', { name: TEXT.accept })).not.toBeInTheDocument();
+      // quand
+      await root.getByRole('button', { name: TEXT.accept }).click();
 
-    await root.getByRole('button', { name: TEXT.switchAccount }).click();
-    expect(events).toEqual(['switchAccount']);
-  });
+      // alors
+      expect(events).toEqual(['accepted']);
+    });
 
-  it("autre erreur : affichée au-dessus du bouton ; pendant l'acceptation, bouton bloqué", async () => {
-    const withError = await setup({ userEmail: 'paul@cabinet.fr', error: 'Invitation expirée.' });
-    await expect.element(withError.root.getByRole('alert')).toHaveTextContent('Invitation expirée.');
+    it("doit expliquer et proposer de changer de compte, sans acceptation, quand l'invitation a été envoyée à une autre adresse", async () => {
+      // étant donné
+      const { root, events } = await setup({ userEmail: 'autre@mail.fr', wrongAccount: true });
+      await expect.element(root.getByRole('alert')).toHaveTextContent(TEXT.wrongAccount);
+      await expect.element(root.getByRole('button', { name: TEXT.accept })).not.toBeInTheDocument();
 
-    TestBed.resetTestingModule();
-    const pending = await setup({ userEmail: 'paul@cabinet.fr', isPending: true });
-    await expect.element(pending.root.getByRole('button', { name: 'Traitement en cours' })).toBeDisabled();
+      // quand
+      await root.getByRole('button', { name: TEXT.switchAccount }).click();
+
+      // alors
+      expect(events).toEqual(['switchAccount']);
+    });
+
+    it('doit afficher une autre erreur au-dessus du bouton', async () => {
+      // étant donné
+      const withError = await setup({ userEmail: 'paul@cabinet.fr', error: 'Invitation expirée.' });
+
+      // alors
+      await expect.element(withError.root.getByRole('alert')).toHaveTextContent('Invitation expirée.');
+    });
+
+    it("doit bloquer le bouton pendant l'acceptation", async () => {
+      // étant donné
+      const pending = await setup({ userEmail: 'paul@cabinet.fr', isPending: true });
+
+      // alors
+      await expect.element(pending.root.getByRole('button', { name: 'Traitement en cours' })).toBeDisabled();
+    });
   });
 });

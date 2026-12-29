@@ -28,23 +28,36 @@ async function setup() {
 }
 
 describe('SidebarPresentationComponent', () => {
-  it('une seule liste, toutes sections confondues, sans titres de section', async () => {
-    const { nav } = await setup();
-    const links = nav.getByRole('link');
-    expect(links.elements().map(link => link.getAttribute('href'))).toEqual(['/espace', '/espace/clients', '/espace/dossiers']);
-    await expect.element(nav.getByText('Portefeuille')).not.toBeInTheDocument();
-  });
+  describe('étant donné le courtier sur la page des clients', () => {
+    it('doit afficher une seule liste, toutes sections confondues, sans titres de section', async () => {
+      // étant donné
+      const { nav } = await setup();
 
-  it('entrée de la page courante signalée', async () => {
-    const { nav } = await setup();
-    await expect.element(nav.getByRole('link', { name: /Clients/ })).toHaveAttribute('aria-current', 'page');
-    await expect.element(nav.getByRole('link', { name: /Dossiers/ })).not.toHaveAttribute('aria-current');
-  });
+      // alors
+      const links = nav.getByRole('link');
+      expect(links.elements().map(link => link.getAttribute('href'))).toEqual(['/espace', '/espace/clients', '/espace/dossiers']);
+      await expect.element(nav.getByText('Portefeuille')).not.toBeInTheDocument();
+    });
 
-  it('cliquer une entrée le signale (menu mobile refermé) ; déconnexion', async () => {
-    const { nav, root, events } = await setup();
-    await nav.getByRole('link', { name: /Dossiers/ }).click();
-    await root.getByRole('button', { name: /Déconnexion/ }).click();
-    expect(events).toEqual(['navigated', 'signedOut']);
+    it('doit signaler l’entrée de la page courante', async () => {
+      // étant donné
+      const { nav } = await setup();
+
+      // alors
+      await expect.element(nav.getByRole('link', { name: /Clients/ })).toHaveAttribute('aria-current', 'page');
+      await expect.element(nav.getByRole('link', { name: /Dossiers/ })).not.toHaveAttribute('aria-current');
+    });
+
+    it('doit émettre la navigation (menu mobile refermé) puis la déconnexion quand le courtier clique une entrée puis se déconnecte', async () => {
+      // étant donné
+      const { nav, root, events } = await setup();
+
+      // quand
+      await nav.getByRole('link', { name: /Dossiers/ }).click();
+      await root.getByRole('button', { name: /Déconnexion/ }).click();
+
+      // alors
+      expect(events).toEqual(['navigated', 'signedOut']);
+    });
   });
 });

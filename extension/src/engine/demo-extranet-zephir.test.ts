@@ -95,19 +95,29 @@ afterEach(() => {
 });
 
 describe('Extranet de démonstration type Zephir', () => {
-  it('le registre choisit l’adaptateur Zephir pour l’assureur de démonstration', () => {
-    expect(adapterFor({ insurerId: 'assureur-zephir-local', origin: ORIGIN }).id).toBe('zephir');
+  it('doit faire choisir au registre l’adaptateur Zephir pour l’assureur de démonstration', () => {
+    // quand
+    const adapter = adapterFor({ insurerId: 'assureur-zephir-local', origin: ORIGIN });
+
+    // alors
+    expect(adapter.id).toBe('zephir');
   });
 
-  it("l'accueil n'a aucun champ et mène au projet Auto", () => {
+  it("doit n'avoir aucun champ sur l'accueil, qui mène au projet Auto", () => {
+    // étant donné
     load('index.html');
+
+    // alors
     expect(analyzeForm(document).fields).toEqual([]);
     expect(document.querySelector('a[href="projet-auto.html"]')?.textContent).toContain('Nouveau projet Auto');
   });
 
-  it('page véhicule : champs reliés sans IA, et « Suivant » refusé tant que « Garage » est sans réponse', async () => {
+  it('doit relier sans IA les champs de la page véhicule, et refuser « Suivant » tant que « Garage » est sans réponse', async () => {
+    // étant donné
     load('projet-auto.html');
     runApp();
+
+    // alors
     expect(page()).toBe('vehicule');
     const { fields } = analyzeForm(document, adapterFor({ insurerId: job.insurerId }));
     const paths = mapFields(fields)
@@ -130,20 +140,31 @@ describe('Extranet de démonstration type Zephir', () => {
     expect(fields.find(f => f.label === 'Garage')?.required).toBe(true);
     expect(unanswered()).toBe(1);
 
+    // quand
     nextButton().click();
     await pause(450);
+
+    // alors
     expect(page()).toBe('vehicule');
     expect(document.querySelector('[role="alert"]')?.textContent).toContain('questions obligatoires');
 
+    // quand
     form().querySelector<HTMLButtonElement>('button[name="GARAGE"]')!.click();
+
+    // alors
     expect(unanswered()).toBe(0);
     expect(document.querySelector('[role="alert"]')).toBeNull();
+
+    // quand
     nextButton().click();
     await until(() => page() === 'antecedents-principal', () => String(page()));
+
+    // alors
     expect(form().querySelector('h3')?.textContent).toBe('Antécédents de Monsieur MARTIN PAUL');
   });
 
-  it('parcours complet en autonomie : chaque page remplie, sinistre ajouté, déclarations répondues, tarif lu', async () => {
+  it('doit traverser seul tout le parcours : chaque page remplie, sinistre ajouté, déclarations répondues, tarif lu', async () => {
+    // étant donné
     load('projet-auto.html');
     runApp();
 
@@ -196,6 +217,7 @@ describe('Extranet de démonstration type Zephir', () => {
       settleTimeoutMs: 1000,
     });
     try {
+      // quand
       await runner.start();
       await until(
         () => page() === 'tarif' && states.some(state => state.phase === 'capture_review'),
@@ -208,6 +230,7 @@ describe('Extranet de démonstration type Zephir', () => {
       runner.stop();
     }
 
+    // alors
     // Toutes les pages, dans l'ordre, sans refus.
     expect(visited).toEqual(PAGES);
     expect(refused).toEqual([]);

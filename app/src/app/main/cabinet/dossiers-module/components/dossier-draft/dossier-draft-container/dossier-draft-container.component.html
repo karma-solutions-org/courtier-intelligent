@@ -16,6 +16,7 @@
   [sectionMissing]="sectionMissing()"
   [answers]="store.answers()"
   [toVerify]="store.toVerify()"
+  [toConfirmCount]="store.toConfirm().length"
   [showMissing]="showMissing()"
   [validating]="validating()"
   (viewChanged)="view.set($event)"

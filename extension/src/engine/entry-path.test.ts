@@ -9,20 +9,37 @@ afterEach(() => {
 });
 
 describe('urlPatternOf', () => {
-  it('garde le chemin sans paramètres, numéros remplacés par *', () => {
-    expect(urlPatternOf('https://x.fr/devis/12345/etape?client=Dupont#top')).toBe('/devis/*/etape');
-    expect(matchesUrlPattern('https://x.fr/devis/999/etape', '/devis/*/etape')).toBe(true);
-    expect(matchesUrlPattern('https://x.fr/accueil', '/devis/*/etape')).toBe(false);
+  it('doit garder le chemin sans paramètres, numéros remplacés par *', () => {
+    // quand
+    const pattern = urlPatternOf('https://x.fr/devis/12345/etape?client=Dupont#top');
+
+    // alors
+    expect(pattern).toBe('/devis/*/etape');
+  });
+
+  it('doit reconnaître une URL qui suit le motif, et pas une autre', () => {
+    // quand
+    const matching = matchesUrlPattern('https://x.fr/devis/999/etape', '/devis/*/etape');
+    const other = matchesUrlPattern('https://x.fr/accueil', '/devis/*/etape');
+
+    // alors
+    expect(matching).toBe(true);
+    expect(other).toBe(false);
   });
 });
 
 describe('sanitizeNavAction', () => {
-  it('refuse les boutons qui engagent le client', () => {
+  it('doit refuser les boutons qui engagent le client', () => {
+    // alors
     expect(sanitizeNavAction({ label: 'Souscrire le contrat', selector: null, urlPattern: '/x' })).toBeNull();
     expect(sanitizeNavAction({ label: 'Payer', selector: null, urlPattern: '/x' })).toBeNull();
     for (const label of ['Valider', 'Valider le devis', 'Confirmer', 'Envoyer', 'Émettre le contrat', "J'accepte", 'Adhérer', 'Finaliser']) {
       expect(sanitizeNavAction({ label, selector: null, urlPattern: '/x' })).toBeNull();
     }
+  });
+
+  it('doit garder les boutons de navigation', () => {
+    // alors
     expect(sanitizeNavAction({ label: 'Nouveau devis', selector: null, urlPattern: '/x' })).not.toBeNull();
     expect(sanitizeNavAction({ label: 'Tarificateur', selector: '#menu', urlPattern: '/accueil' })).toEqual({
       label: 'Tarificateur',
@@ -31,60 +48,124 @@ describe('sanitizeNavAction', () => {
     });
   });
 
-  it('refuse un chemin vide', () => {
-    expect(sanitizeEntry([])).toBeNull();
+  it('doit refuser un chemin vide', () => {
+    // quand
+    const entry = sanitizeEntry([]);
+
+    // alors
+    expect(entry).toBeNull();
   });
 });
 
 describe('describeClick', () => {
-  it('décrit un clic sur un lien de menu (texte, position, page)', () => {
+  it('doit décrire un clic sur un lien de menu (texte, position, page)', () => {
+    // étant donné
     document.body.innerHTML = `<nav id="menu"><a href="/tarif"><span>Tarificateur</span></a><a href="/porte">Portefeuille</a></nav>`;
     const span = document.querySelector('span')!;
-    expect(describeClick(span, URL)).toEqual({ label: 'Tarificateur', selector: '#menu > a:nth-of-type(1)', urlPattern: '/accueil' });
+
+    // quand
+    const action = describeClick(span, URL);
+
+    // alors
+    expect(action).toEqual({ label: 'Tarificateur', selector: '#menu > a:nth-of-type(1)', urlPattern: '/accueil' });
   });
 
-  it('ignore un clic dans un champ ou sur du texte', () => {
+  it('doit ignorer un clic dans un champ ou sur du texte', () => {
+    // étant donné
     document.body.innerHTML = `<p>Bienvenue</p><input id="q" />`;
-    expect(describeClick(document.querySelector('p'), URL)).toBeNull();
-    expect(describeClick(document.getElementById('q'), URL)).toBeNull();
+
+    // quand
+    const onText = describeClick(document.querySelector('p'), URL);
+    const onField = describeClick(document.getElementById('q'), URL);
+
+    // alors
+    expect(onText).toBeNull();
+    expect(onField).toBeNull();
   });
 });
 
 describe('findActionTarget', () => {
-  it('retrouve l’élément par son texte, le plus profond', () => {
+  it('doit retrouver l’élément par son texte, le plus profond', () => {
+    // étant donné
     document.body.innerHTML = `<ul><li role="menuitem"><a href="/auto">Auto</a></li></ul>`;
-    expect(findActionTarget(document, { label: 'Auto', selector: null, urlPattern: null })).toBe(document.querySelector('a'));
+
+    // quand
+    const target = findActionTarget(document, { label: 'Auto', selector: null, urlPattern: null });
+
+    // alors
+    expect(target).toBe(document.querySelector('a'));
   });
 
-  it('départage deux éléments de même texte par la position enregistrée, sinon ne clique pas', () => {
+  it('doit départager deux éléments de même texte par la position enregistrée, sinon ne pas cliquer', () => {
+    // étant donné
     document.body.innerHTML = `<div id="a"><button>Nouveau devis</button></div><div id="b"><button>Nouveau devis</button></div>`;
-    expect(findActionTarget(document, { label: 'Nouveau devis', selector: '#b > button', urlPattern: null })).toBe(document.querySelector('#b button'));
-    expect(findActionTarget(document, { label: 'Nouveau devis', selector: null, urlPattern: null })).toBeNull();
+
+    // quand
+    const withPosition = findActionTarget(document, { label: 'Nouveau devis', selector: '#b > button', urlPattern: null });
+    const withoutPosition = findActionTarget(document, { label: 'Nouveau devis', selector: null, urlPattern: null });
+
+    // alors
+    expect(withPosition).toBe(document.querySelector('#b button'));
+    expect(withoutPosition).toBeNull();
   });
 
-  it('cherche aussi dans les cadres de même origine (Oyat)', () => {
+  it('doit chercher aussi dans les cadres de même origine (Oyat)', () => {
+    // étant donné
     document.body.innerHTML = `<iframe></iframe>`;
     const frameDoc = document.querySelector('iframe')!.contentDocument!;
     frameDoc.body.innerHTML = `<nav><a href="/auto">Automobile</a></nav>`;
-    expect(findActionTarget(document, { label: 'Automobile', selector: null, urlPattern: null })).toBe(frameDoc.querySelector('a'));
+
+    // quand
+    const target = findActionTarget(document, { label: 'Automobile', selector: null, urlPattern: null });
+
+    // alors
+    expect(target).toBe(frameDoc.querySelector('a'));
   });
 
-  it('ignore un élément masqué', () => {
+  it('doit ignorer un élément masqué', () => {
+    // étant donné
     document.body.innerHTML = `<div hidden><a href="/x">Auto</a></div>`;
-    expect(findActionTarget(document, { label: 'Auto', selector: null, urlPattern: null })).toBeNull();
+
+    // quand
+    const target = findActionTarget(document, { label: 'Auto', selector: null, urlPattern: null });
+
+    // alors
+    expect(target).toBeNull();
   });
 });
 
 describe('sanitizeCatalogEntryPath', () => {
   const entry = [{ label: 'Tarificateur', selector: null, urlPattern: '/home' }];
 
-  it('garde un chemin commun valide', () => {
-    expect(sanitizeCatalogEntryPath({ origin: 'https://zeole.zephir.fr', entry })).toEqual({ origin: 'https://zeole.zephir.fr', entry });
+  it('doit garder un chemin commun valide', () => {
+    // quand
+    const path = sanitizeCatalogEntryPath({ origin: 'https://zeole.zephir.fr', entry });
+
+    // alors
+    expect(path).toEqual({ origin: 'https://zeole.zephir.fr', entry });
   });
 
-  it('refuse une origine non https, avec un chemin, ou un bouton de validation', () => {
-    expect(sanitizeCatalogEntryPath({ origin: 'http://zeole.zephir.fr', entry })).toBeNull();
-    expect(sanitizeCatalogEntryPath({ origin: 'https://zeole.zephir.fr/home', entry })).toBeNull();
-    expect(sanitizeCatalogEntryPath({ origin: 'https://zeole.zephir.fr', entry: [{ label: 'Valider', selector: null, urlPattern: null }] })).toBeNull();
+  it('doit refuser une origine non https', () => {
+    // quand
+    const path = sanitizeCatalogEntryPath({ origin: 'http://zeole.zephir.fr', entry });
+
+    // alors
+    expect(path).toBeNull();
+  });
+
+  it('doit refuser une origine avec un chemin', () => {
+    // quand
+    const path = sanitizeCatalogEntryPath({ origin: 'https://zeole.zephir.fr/home', entry });
+
+    // alors
+    expect(path).toBeNull();
+  });
+
+  it('doit refuser un chemin qui passe par un bouton de validation', () => {
+    // quand
+    const path = sanitizeCatalogEntryPath({ origin: 'https://zeole.zephir.fr', entry: [{ label: 'Valider', selector: null, urlPattern: null }] });
+
+    // alors
+    expect(path).toBeNull();
   });
 });

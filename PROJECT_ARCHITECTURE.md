@@ -26,6 +26,8 @@
 - un import de `firebase/*` en dehors de `core/providers/` ; `@angular/fire` ;
 - un `template:` ou des `styles:` dans le `.ts` d'un composant (toujours `templateUrl` + `styleUrl`).
 
+`npm run lint` (`ng lint`, angular-eslint, `app/eslint.config.js`) vérifie ces interdits dans le code de l'app (pas dans les specs), avec les règles recommandées et l'accessibilité des gabarits ; le job Linting de la CI le lance sur chaque push.
+
 ## 2. Couches et règle de dépendance
 
 ```
@@ -285,7 +287,20 @@ Aucun `provideStore`, `provideState` ni `provideEffects`.
 - Connexion de l'extension : l'app obtient un jeton de la function `sessions-emettreJetonExtension` et l'envoie à l'extension (message `CONNECT`, via `core/providers/extension.provider.ts`). C'est le seul échange direct.
 - Ensuite, l'app ne parle **jamais** directement à l'extension : tout passe par Firestore (`ci_quoteJobs`, `ci_offers`), écouté en temps réel par `PricingStore`.
 
-## 10. Règles pour les agents IA
+## 10. Tests
+
+Chaque fonctionnalité arrive avec ses tests unitaires, d'intégration et E2E dans la même PR (D-05).
+
+- **Specs unitaires** à côté de leur code (Vitest, mode navigateur). On vérifie à travers la page rendue (`getByRole(role, { name })`), pas en espionnant un store ou un service quand le résultat est visible.
+- **Specs d'intégration** (`*.integration.spec.ts`, à côté du service) : le vrai service contre les émulateurs, pour ce que Firestore stocke et ce que les règles autorisent et refusent, l'isolement des cabinets d'abord. `core/utils/unit-test-utils/emulators/emulator-owner.ts` vide les émulateurs, crée les comptes avec leurs claims `ci_` et écrit hors des règles (`seed`) ; `emulated-firebase.ts` donne au TestBed les providers de l'app sur les émulateurs (`provideEmulatedFirebase()`), connecte un compte (`signIn`), ouvre sa session (`openSession`) et ne laisse rien au test suivant (`cleanUpEmulatedFirebase()`, après chaque test). `npm run test:integration` les lance avec les émulateurs ; `npm test` les exclut.
+- **E2E** (`app/e2e/`, Playwright, un seul worker car les tests partagent les émulateurs) : l'app servie en configuration `e2e`, contre les émulateurs du checkout `../courtier-intelligent-back`. Un fichier par domaine (`e2e/<domaine>.spec.ts`), découpé quand il grossit (`e2e/<domaine>-<zone>.spec.ts`). Les aides partagées vivent dans `e2e/support/` et arrivent avec le premier test qui les utilise : `emulators.ts` vide les émulateurs avant chaque test (sauf le catalogue) et injecte les données hors règles (`seedCabinet`, qui active le produit `auto`, `addMember`, `seedAssure`, `seedDossier`, `readCollection`) ; `session.ts` connecte un compte par la page de connexion (`signIn`). Couverts : authentification, tableau de bord, devis, dossiers, paramètres, corbeille ; pas les recherches Elasticsearch (absent des émulateurs : la liste filtre ce qui est chargé, avec la bannière « Recherche avancée indisponible »). Une page qui charge un formulaire depuis Firestore se remplit après coup : un test attend la valeur chargée (ou la liste affichée) avant d'y saisir. `npm run test:e2e` (ou `test:e2e:ui`, `test:e2e:headed`) depuis `app/` lance `scripts/with-emulators.mjs`, qui démarre les émulateurs par `functions/scripts/emulators-e2e.mjs` du backend ; il faut le backend cloné à côté, ses dépendances installées, Java 21+, et une fois `npx playwright install chromium`. En CI, `.github/workflows/emulator-tests.yml` lance l'intégration puis les E2E sur chaque push de branche et avant chaque déploiement, avec le `main` du backend cloné dans le dossier du front (`COURTIER_BACKEND_DIR`) ; sur échec, les traces sont en artefact `e2e-traces`.
+- **Accessibilité** (`e2e/accessibility.spec.ts`) : axe (WCAG 2.1 A et AA) sur chaque page routée, sur ordinateur puis à 360 px de large, où la page ne doit pas non plus défiler horizontalement. Les pages sont listées dans `e2e/support/accessibility-pages.ts` (`ACCESSIBILITY_PAGES`, ou `ACCESSIBILITY_EXCLUSIONS` avec une raison) ; `core/routing/routes.accessibility.spec.ts` échoue quand une page routée n'y est pas. Une nouvelle page s'y ajoute dans sa PR.
+- **Extension** (`e2e/extension.spec.ts`) : Chromium charge le build `npm run build:e2e` de l'extension (construit par le `globalSetup` de Playwright : émulateurs du projet `demo-courtier-intelligent`, identifiant fixe connu de `environment.e2e.ts`) ; l'extranet de démo `extension/demo-extranet/` est servi sur le port 8090. Le fixture `e2e/support/extension.ts` ouvre le vrai side panel (`sidePanel()`), le seul dont l'extension accepte les commandes.
+- **Un test se lit comme un scénario (D-04).** Le `describe` externe nomme le symbole (en E2E, le fichier nomme le domaine) ; un `describe('étant donné …')` (`test.describe` en E2E) nomme le contexte partagé, mis en place dans son `beforeEach`. Chaque titre commence par `doit`, énonce le résultat attendu et, s'il n'est pas évident, l'événement : `doit afficher l'offre comme retenue quand le courtier la choisit`. Le corps est découpé en `// étant donné`, `// quand`, `// alors` ; un test dont le contexte est posé par son `describe` commence à `// quand`. Un test = un scénario. Une négation garde `doit` en tête : `doit ne pas afficher…`. Un parcours dont chaque étape part de l'état laissé par la précédente reste un seul test, avec une paire `// quand` / `// alors` par étape ; deux cas indépendants font deux tests. Les specs de l'app, de l'extension et de `rules-tests` suivent ce format.
+- **Les critères d'acceptation sont des tests (D-04).** Chaque scénario Étant donné / quand / alors d'une tâche devient un test dans sa PR, avec le même libellé : son « étant donné » dans un `describe('étant donné …')`, son « quand » et son « alors » dans le titre. Il va au niveau le plus bas qui le prouve : spec de composant si le composant suffit, intégration s'il faut les règles, E2E s'il traverse des pages ou atteint les functions. Une fois mergé, le test est le critère.
+- **Données de test :** le texte saisi ou injecté par un test va dans une constante de module nommée (`_NOM_ASSURE`) ; les libellés d'UI cherchés par un locator restent en ligne.
+
+## 11. Règles pour les agents IA
 
 1. Respecter strictement les sections 1, 2, 3 et 5.
 2. Placer le nouveau code là où l'indique la section 3 ; demander en cas de doute.
@@ -293,3 +308,4 @@ Aucun `provideStore`, `provideState` ni `provideEffects`.
 4. Ne jamais redéfinir un type qui existe dans `shared/`.
 5. Ne pas modifier les dépendances, la configuration de build ni les règles de sécurité sans qu'on le demande.
 6. Signaler toute API Angular expérimentale utilisée (par exemple Signal Forms).
+7. Avant de planifier ou de construire, lire [`docs/`](docs/README.md) : l'index des décisions, puis celles que la tâche touche ; la tâche se choisit sur le [Project #46](https://github.com/orgs/karma-solutions-org/projects/46) (D-01, D-03).

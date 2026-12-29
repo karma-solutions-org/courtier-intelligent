@@ -30,18 +30,23 @@ describe('DocumentsService', () => {
     service = TestBed.inject(DocumentsService);
   });
 
-  it('lit les documents dans la sous-collection du dossier', async () => {
+  it('doit lire les documents dans la sous-collection du dossier', async () => {
+    // étant donné
     database.givenDocuments(DOCUMENTS, [{ id: 'doc1', type: 'permis' }]);
 
+    // quand
     const documents = await firstValueFrom(service.watchDocuments('c1', 'd1'));
 
+    // alors
     expect(documents.map((d) => d.id)).toEqual(['doc1']);
     expect(database.calls).toEqual([{ method: 'watchCollection', path: DOCUMENTS, query: undefined }]);
   });
 
-  it('envoie le fichier dans Storage et rend son URL ; lit une URL de téléchargement', async () => {
+  it('doit envoyer le fichier dans Storage et rendre son URL, puis lire une URL de téléchargement', async () => {
+    // étant donné
     const file = new Blob(['x']);
 
+    // alors
     expect(await firstValueFrom(service.upload('a/b.pdf', file))).toBe('https://storage.test/a/b.pdf');
     expect(await firstValueFrom(service.downloadUrl('a/b.pdf'))).toBe('https://storage.test/a/b.pdf');
     expect(storage.calls.map((c) => [c.method, c.path])).toEqual([
@@ -50,9 +55,11 @@ describe('DocumentsService', () => {
     ]);
   });
 
-  it("enregistre le document envoyé via la function d'enregistrement", async () => {
+  it("doit enregistrer le document envoyé via la function d'enregistrement", async () => {
+    // étant donné
     backend.givenResponse('documents-enregistrer', { documentId: 'doc1' });
 
+    // alors
     expect(await firstValueFrom(service.register('d1', 'permis', 'a/b.pdf', 'b.pdf'))).toEqual({ documentId: 'doc1' });
     expect(backend.calls[0]).toEqual({
       name: 'documents-enregistrer',
@@ -60,21 +67,26 @@ describe('DocumentsService', () => {
     });
   });
 
-  it("ne demande la reconnaissance du type à l'IA que si on la réclame", async () => {
+  it("doit demander la reconnaissance du type à l'IA seulement quand on la réclame", async () => {
+    // quand
     await firstValueFrom(service.analyze('d1', 'doc1'));
     await firstValueFrom(service.analyze('d1', 'doc2', true));
 
+    // alors
     expect(backend.calls.map((c) => c.data)).toEqual([
       { dossierId: 'd1', documentId: 'doc1' },
       { dossierId: 'd1', documentId: 'doc2', detectType: true },
     ]);
   });
 
-  it('reprend les pièces du client dans le dossier', async () => {
+  it('doit reprendre les pièces du client dans le dossier', async () => {
+    // étant donné
     backend.givenResponse('documents-reprendrePiecesClient', { documents: [{ documentId: 'doc1', type: 'permis' }] });
 
+    // quand
     const result = await firstValueFrom(service.takeClientPieces('d1'));
 
+    // alors
     expect(result.documents).toHaveLength(1);
     expect(backend.calls[0]).toEqual({ name: 'documents-reprendrePiecesClient', data: { dossierId: 'd1' } });
   });

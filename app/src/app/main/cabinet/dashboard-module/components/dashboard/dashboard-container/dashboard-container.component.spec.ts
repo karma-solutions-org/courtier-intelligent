@@ -43,8 +43,11 @@ describe('DashboardContainerComponent', () => {
     return { fixture, view, root: page.elementLocator(fixture.nativeElement) };
   }
 
-  it('compteurs, rôle et liens', async () => {
+  it('doit transmettre les compteurs, le rôle et les liens', async () => {
+    // étant donné
     const { view } = await setup();
+
+    // alors
     expect(view.loaded()).toBe(true);
     expect(view.isAdmin()).toBe(true);
     expect(view.counts()).toBe(COUNTS);
@@ -52,8 +55,11 @@ describe('DashboardContainerComponent', () => {
     expect(view.toProcessUrl()).toBe('/espace/dossiers/a-traiter');
   });
 
-  it('dossiers à traiter et à relancer : nom du client et du produit résolus (« — » / identifiant à défaut)', async () => {
+  it('doit résoudre le nom du client et du produit des dossiers à traiter et à relancer (« — » / identifiant à défaut)', async () => {
+    // étant donné
     const { view } = await setup();
+
+    // alors
     expect(view.toProcess().map(row => [row.dossier.id, row.assureName, row.productName])).toEqual([
       ['d1', 'ACME SAS', 'Auto'],
       ['d2', '—', 'mrh'],
@@ -61,16 +67,24 @@ describe('DashboardContainerComponent', () => {
     expect(view.toFollowUp().map(row => row.assureName)).toEqual(['ACME SAS']);
   });
 
-  it('taux de conversion nommés : courtier ou produit, sinon sa clé, sinon « — »', async () => {
+  it('doit nommer les taux de conversion par courtier ou produit, sinon par sa clé, sinon « — »', async () => {
+    // étant donné
     const { view } = await setup();
+
+    // alors
     expect(view.conversionByCourtier().map(row => row.name)).toEqual(['Léa', 'u9', '—']);
     expect(view.conversionByProduct()).toEqual([{ ...rate('auto'), name: 'Auto' }]);
   });
 
-  it("affiche l'erreur du store", async () => {
+  it("doit afficher l'erreur quand le store en signale une", async () => {
+    // étant donné
     const { fixture, root } = await setup();
+
+    // quand
     store.error.set('Lecture impossible.');
     await fixture.whenStable();
+
+    // alors
     await expect.element(root.getByRole('alert')).toHaveTextContent('Lecture impossible.');
   });
 });

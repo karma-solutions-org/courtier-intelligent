@@ -32,15 +32,21 @@ afterEach(() => {
 });
 
 describe('Extranet de démonstration', () => {
-  it("la page de connexion n'a aucun champ (ni mot de passe) et mène au devis", () => {
+  it("doit n'avoir aucun champ (ni mot de passe) sur la page de connexion, qui mène au devis", () => {
+    // étant donné
     load('index.html');
+
+    // alors
     expect(analyzeForm(document).fields).toEqual([]);
     expect(document.querySelector('input[type="password"]')).toBeNull();
     expect(document.querySelector('a[href="devis-etape1.html"]')?.textContent).toContain("Accéder à l'espace courtier");
   });
 
-  it('étape 1 : souscripteur', () => {
+  it('doit reconnaître l’étape 1 (souscripteur) et relier ses champs', () => {
+    // étant donné
     load('devis-etape1.html');
+
+    // alors
     expect(analyzeForm(document).fields).toHaveLength(8);
     expect(Object.keys(mapped()).sort()).toEqual(
       [
@@ -59,9 +65,14 @@ describe('Extranet de démonstration', () => {
     expect(isFinalStep(document, hint)).toBe(false);
   });
 
-  it('étape 2 : véhicule, listes compatibles avec les choix du questionnaire', () => {
+  it('doit reconnaître l’étape 2 (véhicule), avec des listes compatibles avec les choix du questionnaire', () => {
+    // étant donné
     load('devis-etape2.html');
+
+    // quand
     const byPath = mapped();
+
+    // alors
     expect(Object.keys(byPath).sort()).toEqual(
       [
         'vehicle.registration',
@@ -86,9 +97,14 @@ describe('Extranet de démonstration', () => {
     expect(isFinalStep(document, hint)).toBe(false);
   });
 
-  it('étape 3 : conducteur et antécédents, dernière étape', () => {
+  it('doit reconnaître l’étape 3 (conducteur et antécédents) comme la dernière étape', () => {
+    // étant donné
     load('devis-etape3.html');
+
+    // quand
     const byPath = mapped();
+
+    // alors
     expect(Object.keys(byPath).sort()).toEqual(
       [
         'driver.lastName',
@@ -113,10 +129,15 @@ describe('Extranet de démonstration', () => {
     expect(isFinalStep(document, hint)).toBe(true);
   });
 
-  it('page de résultat : tarif capturé', () => {
+  it('doit capturer le tarif de la page de résultat', () => {
+    // étant donné
     load('resultat.html');
     const fillable = mapFields(analyzeForm(document).fields).filter(m => m.status === 'mapped').length;
+
+    // quand
     const extraction = extractFromDom(document);
+
+    // alors
     expect(detectResultPage(extraction, fillable)).toBe('found');
     const { offer } = extraction;
     expect(offer.quoteNumber).toBe('DEMO-2026-0042');

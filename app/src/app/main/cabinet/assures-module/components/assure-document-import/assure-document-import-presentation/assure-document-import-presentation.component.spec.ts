@@ -27,46 +27,73 @@ async function setup(inputs: Record<string, unknown> = {}) {
 }
 
 describe('AssureDocumentImportPresentationComponent', () => {
-  it('titre et explication', async () => {
+  it('doit afficher le titre et l’explication', async () => {
+    // étant donné
     const { root } = await setup();
+
+    // alors
     await expect.element(root.getByRole('heading', { name: 'Pièces du devis' })).toBeVisible();
     await expect.element(root.getByText(/Importez le permis, la carte grise/)).toBeVisible();
   });
 
-  it('choix des fichiers : PDF, JPG ou PNG, plusieurs à la fois', async () => {
+  it('doit accepter des fichiers PDF, JPG ou PNG, plusieurs à la fois', async () => {
+    // étant donné
     const { root, events } = await setup();
     const input = root.element().querySelector('input[type=file]') as HTMLInputElement;
+
+    // alors
     expect(input.accept).toBe('application/pdf,image/jpeg,image/png');
     expect(input.multiple).toBe(true);
+
+    // quand
     const transfer = new DataTransfer();
     transfer.items.add(new File(['x'], 'cin.pdf'));
     transfer.items.add(new File(['x'], 'kbis.pdf'));
     input.files = transfer.files;
     input.dispatchEvent(new Event('change'));
+
+    // alors
     expect(events).toEqual([['picked', ['cin.pdf', 'kbis.pdf']]]);
     expect(input.value).toBe('');
   });
 
-  it('« Importer » seulement quand toutes les pièces sont prêtes', async () => {
+  it('doit bloquer « Importer » tant que toutes les pièces ne sont pas prêtes', async () => {
+    // étant donné
     const waiting = await setup({ files: [picked(1, 'cin.pdf')], canImport: false });
-    await expect.element(waiting.root.getByRole('button', { name: /Importer/ })).toBeDisabled();
 
-    TestBed.resetTestingModule();
+    // alors
+    await expect.element(waiting.root.getByRole('button', { name: /Importer/ })).toBeDisabled();
+  });
+
+  it('doit demander l’import quand toutes les pièces sont prêtes et que le courtier clique « Importer »', async () => {
+    // étant donné
     const ready = await setup({ files: [picked(1, 'cin.pdf')], canImport: true });
+
+    // quand
     await ready.root.getByRole('button', { name: /Importer/ }).click();
+
+    // alors
     expect(ready.events).toEqual([['import']]);
   });
 
-  it('pièce prête : type corrigeable, retrait possible', async () => {
+  it('doit permettre de corriger le type d’une pièce prête et de la retirer', async () => {
+    // étant donné
     const { root, events } = await setup({ files: [picked(1, 'cin.pdf')] });
+
+    // quand
     await root.getByRole('combobox', { name: 'Type de pièce' }).click();
     await page.getByRole('option', { name: 'Kbis' }).click();
     await root.getByRole('button', { name: 'Retirer ce fichier' }).click();
+
+    // alors
     expect(events).toEqual([['type', { id: 1, type: 'kbis' }], ['removed', 1]]);
   });
 
-  it('pièce en reconnaissance ou en échec : type non modifiable, état signalé', async () => {
+  it('doit signaler une pièce en reconnaissance ou en échec, sans en laisser modifier le type', async () => {
+    // étant donné
     const { root } = await setup({ files: [picked(1, 'cin.pdf', 'recognizing'), picked(2, 'kbis.pdf', 'failed')] });
+
+    // alors
     await expect.element(root.getByText('Reconnaissance…')).toBeVisible();
     await expect.element(root.getByText('Envoi impossible : retirez-le et réessayez.')).toBeVisible();
     const selects = root.getByRole('combobox', { name: 'Type de pièce' }).all();
@@ -76,16 +103,22 @@ describe('AssureDocumentImportPresentationComponent', () => {
     }
   });
 
-  it('lecture en cours : tout est bloqué', async () => {
+  it('doit tout bloquer pendant la lecture', async () => {
+    // étant donné
     const { root } = await setup({ files: [picked(1, 'cin.pdf')], busy: true, canImport: true });
+
+    // alors
     await expect.element(root.getByRole('status')).toHaveTextContent('Lecture du document…');
     await expect.element(root.getByRole('button', { name: /Choisir des pièces/ })).toBeDisabled();
     await expect.element(root.getByRole('button', { name: /Importer/ })).toBeDisabled();
     await expect.element(root.getByRole('button', { name: 'Retirer ce fichier' })).toBeDisabled();
   });
 
-  it('messages : réussite, information, erreur', async () => {
+  it('doit afficher les messages de réussite, d’information et d’erreur', async () => {
+    // étant donné
     const { root } = await setup({ done: '3 champ(s) rempli(s).', notice: 'Aucune information reconnue sur : kbis.pdf', error: 'Envoi impossible.' });
+
+    // alors
     await expect.element(root.getByText(/3 champ\(s\) rempli\(s\)\./)).toBeVisible();
     await expect.element(root.getByText(/Aucune information reconnue sur : kbis\.pdf/)).toBeVisible();
     await expect.element(root.getByRole('alert')).toHaveTextContent('Envoi impossible.');

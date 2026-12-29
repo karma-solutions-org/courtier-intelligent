@@ -74,6 +74,14 @@
         <mat-icon>upload_file</mat-icon>{{ structure.importDocument }}
       </button>
     </div>
+    @if (toConfirmCount() > 0) {
+      <div class="to-confirm" role="status">
+        <span>{{ toConfirmCount() | i18nPlural: structure.toConfirmCount }}</span>
+        <button mat-stroked-button type="button" (click)="viewChanged.emit('documents')">
+          {{ structure.checkValues }}
+        </button>
+      </div>
+    }
     <app-questionnaire-form
       [sections]="currentSection()"
       [data]="answers()"

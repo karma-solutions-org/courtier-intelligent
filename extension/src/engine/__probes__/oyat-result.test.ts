@@ -3,7 +3,8 @@ import { detectResultPage, extractFromDom } from '../capture';
 
 /** Page de tarif Oyat : titre « Devis automobile… », tarifs dans un tableau, choix du pack et frais encore modifiables. */
 describe('page de tarif sans titre « Votre tarif » (Oyat)', () => {
-  it('est reconnue comme résultat grâce à l’en-tête du tableau de prix', () => {
+  it('doit être reconnue comme résultat grâce à l’en-tête du tableau de prix', () => {
+    // étant donné
     document.body.innerHTML = `
       <h1>Devis automobile Hors Normes / Sinistre</h1>
       <p>Tarif / DALT@2399463 - LAABIDI Helmi</p>
@@ -15,7 +16,11 @@ describe('page de tarif sans titre « Votre tarif » (Oyat)', () => {
       </table>
       <label><input type="radio" name="pack" checked> Confort</label>
       <label>Frais de souscription <input type="text" value="0"></label>`;
+
+    // quand
     const extraction = extractFromDom(document);
+
+    // alors
     expect(extraction.resultHeading).toBe(true);
     expect(detectResultPage(extraction, 0)).not.toBe('none');
   });

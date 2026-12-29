@@ -26,38 +26,60 @@ describe('DecisionDialogPresentationComponent', () => {
     };
   }
 
-  it("rappelle l'offre retenue", async () => {
+  it("doit rappeler l'offre retenue", async () => {
+    // étant donné
     const { root } = open();
+
+    // alors
     await expect.element(root.getByRole('heading', { name: "Retenir l'offre · Allianz" })).toBeVisible();
   });
 
-  it('justification obligatoire : 10 caractères minimum, espaces non comptés', async () => {
+  it('doit exiger une justification de 10 caractères minimum, espaces non comptés', async () => {
+    // étant donné
     const { field, confirm } = open();
+
+    // alors
     await expect.element(confirm).toBeDisabled();
 
+    // quand
     await field.fill('   court   ');
+
+    // alors
     await expect.element(confirm).toBeDisabled();
 
+    // quand
     await field.fill('Meilleur rapport garanties / prix');
+
+    // alors
     await expect.element(confirm).toBeEnabled();
   });
 
-  it('renvoie la justification sans les espaces autour', async () => {
+  it('doit renvoyer la justification sans les espaces autour quand le courtier confirme', async () => {
+    // étant donné
     const { field, confirm } = open();
+
+    // quand
     await field.fill('  Franchise vol la plus basse  ');
     await confirm.click();
 
+    // alors
     expect(close).toHaveBeenCalledWith('Franchise vol la plus basse');
   });
 
-  it('changement de choix : repart de la justification précédente', async () => {
+  it('doit repartir de la justification précédente quand le courtier change de choix', async () => {
+    // étant donné
     const { field, confirm } = open('Prime la plus basse du marché');
+
+    // alors
     await expect.element(field).toHaveValue('Prime la plus basse du marché');
     await expect.element(confirm).toBeEnabled();
   });
 
-  it('limite la saisie à 2000 caractères', async () => {
+  it('doit limiter la saisie à 2000 caractères', async () => {
+    // étant donné
     const { field } = open();
+
+    // alors
     await expect.element(field).toHaveAttribute('maxlength', '2000');
   });
 });

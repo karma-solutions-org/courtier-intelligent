@@ -17,11 +17,18 @@
 <div class="actions">
   <app-extension-indicator class="extension" [ping]="extension()" />
 
-  <button class="user-profile" type="button" [matMenuTriggerFor]="userMenu" [title]="displayName()" aria-label="Menu utilisateur">
+  <button
+    class="user-profile"
+    type="button"
+    [matMenuTriggerFor]="userMenu"
+    [title]="displayName()"
+    [attr.aria-label]="logoUrl() ? 'Menu utilisateur' : 'Menu utilisateur ' + initials()"
+  >
     <span class="avatar" [class.has-logo]="!!logoUrl()">
       @if (logoUrl(); as logo) {
         <img [src]="logo" alt="Logo du cabinet" />
       } @else {
+        <!-- Les initiales sont aussi dans le nom du bouton (WCAG 2.5.3). -->
         {{ initials() }}
       }
     </span>

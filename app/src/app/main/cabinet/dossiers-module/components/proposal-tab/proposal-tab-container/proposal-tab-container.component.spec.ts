@@ -71,87 +71,140 @@ describe('ProposalTabContainerComponent', () => {
     return { fixture, view };
   }
 
-  it("nom de l'assureur retenu (identifiant à défaut)", async () => {
+  it("doit transmettre le nom de l'assureur retenu quand il est connu", async () => {
+    // étant donné
     const known = await setup();
-    expect(known.view.insurerName()).toBe('Alpha');
 
-    TestBed.resetTestingModule();
+    // alors
+    expect(known.view.insurerName()).toBe('Alpha');
+  });
+
+  it("doit transmettre l'identifiant de l'assureur retenu quand son nom est inconnu", async () => {
+    // étant donné
     const unknown = await setup(dossier(), undefined, new Map());
+
+    // alors
     expect(unknown.view.insurerName()).toBe('alpha');
   });
 
-  it('envoi possible après la décision, et en renvoi ; pas avant', async () => {
+  it('doit permettre l’envoi après la décision', async () => {
+    // étant donné
     const decided = await setup(dossier({ status: 'decision' }));
+
+    // alors
     expect(decided.view.canSend()).toBe(true);
+  });
 
-    TestBed.resetTestingModule();
+  it('doit permettre le renvoi d’une proposition déjà envoyée', async () => {
+    // étant donné
     const sent = await setup(dossier({ status: 'proposition_envoyee' }));
-    expect(sent.view.canSend()).toBe(true);
 
-    TestBed.resetTestingModule();
+    // alors
+    expect(sent.view.canSend()).toBe(true);
+  });
+
+  it('doit ne pas permettre l’envoi avant la décision', async () => {
+    // étant donné
     const early = await setup(dossier({ status: 'comparaison' }));
+
+    // alors
     expect(early.view.canSend()).toBe(false);
   });
 
-  it("destinataire proposé : le dernier utilisé, sinon l'email du client", async () => {
+  it("doit proposer l'email du client comme destinataire au premier envoi", async () => {
+    // étant donné
     const first = await setup();
-    expect(first.view.defaultRecipient()).toBe('lea@b.fr');
 
-    TestBed.resetTestingModule();
+    // alors
+    expect(first.view.defaultRecipient()).toBe('lea@b.fr');
+  });
+
+  it('doit proposer le dernier destinataire utilisé', async () => {
+    // étant donné
     const again = await setup(dossier({ proposal: { sentTo: 'autre@b.fr' } }));
+
+    // alors
     expect(again.view.defaultRecipient()).toBe('autre@b.fr');
   });
 
-  it("envoyer la proposition", async () => {
+  it("doit envoyer la proposition quand le courtier le demande", async () => {
+    // étant donné
     const { view } = await setup();
+
+    // quand
     view.sendRequested.emit({ to: 'lea@b.fr', message: 'Bonjour' });
+
+    // alors
     expect(store.send).toHaveBeenCalledWith({ to: 'lea@b.fr', message: 'Bonjour' });
   });
 
-  describe('réponse du client', () => {
-    it('refus : confirmé, puis enregistré', async () => {
-      const { fixture, view } = await setup(dossier(), true);
-      view.answerRequested.emit('refuse');
-      await fixture.whenStable();
-      expect(dialog.open).toHaveBeenCalledWith(ConfirmDialogPresentationComponent, expect.objectContaining({
-        data: {
-          title: 'Refus du client',
-          message: 'Enregistrer le refus du client ? Le dossier sera clos.',
-          confirm: 'Enregistrer',
-          destructive: true,
-        },
-      }));
-      expect(store.recordAnswer).toHaveBeenCalledWith({ result: 'refuse' });
-    });
+  it('doit faire confirmer puis enregistrer le refus quand le client refuse', async () => {
+    // étant donné
+    const { fixture, view } = await setup(dossier(), true);
 
-    it('sans suite : demande de confirmation dédiée ; annulée, rien n’est enregistré', async () => {
-      const { fixture, view } = await setup(dossier(), false);
-      view.answerRequested.emit('sans_suite');
-      await fixture.whenStable();
-      expect(dialog.open.mock.calls[0][1].data.title).toBe('Classer sans suite');
-      expect(store.recordAnswer).not.toHaveBeenCalled();
-    });
+    // quand
+    view.answerRequested.emit('refuse');
+    await fixture.whenStable();
 
-    it('souscription : numéro de contrat et date d’effet enregistrés', async () => {
-      const { fixture, view } = await setup(dossier(), { contractNumber: 'C-42', effectiveDate: '2027-01-01' });
-      view.subscriptionRequested.emit();
-      await fixture.whenStable();
-      expect(dialog.open).toHaveBeenCalledWith(SubscriptionDialogPresentationComponent, { maxWidth: '95vw' });
-      expect(store.recordAnswer).toHaveBeenCalledWith({ result: 'souscrit', contractNumber: 'C-42', effectiveDate: '2027-01-01' });
-    });
-
-    it('souscription abandonnée : rien n’est enregistré', async () => {
-      const { fixture, view } = await setup(dossier(), undefined);
-      view.subscriptionRequested.emit();
-      await fixture.whenStable();
-      expect(store.recordAnswer).not.toHaveBeenCalled();
-    });
+    // alors
+    expect(dialog.open).toHaveBeenCalledWith(ConfirmDialogPresentationComponent, expect.objectContaining({
+      data: {
+        title: 'Refus du client',
+        message: 'Enregistrer le refus du client ? Le dossier sera clos.',
+        confirm: 'Enregistrer',
+        destructive: true,
+      },
+    }));
+    expect(store.recordAnswer).toHaveBeenCalledWith({ result: 'refuse' });
   });
 
-  it('message de réussite affiché puis effacé', async () => {
+  it('doit demander une confirmation dédiée au classement sans suite, et ne rien enregistrer quand elle est annulée', async () => {
+    // étant donné
+    const { fixture, view } = await setup(dossier(), false);
+
+    // quand
+    view.answerRequested.emit('sans_suite');
+    await fixture.whenStable();
+
+    // alors
+    expect(dialog.open.mock.calls[0][1].data.title).toBe('Classer sans suite');
+    expect(store.recordAnswer).not.toHaveBeenCalled();
+  });
+
+  it('doit enregistrer le numéro de contrat et la date d’effet quand le client souscrit', async () => {
+    // étant donné
+    const { fixture, view } = await setup(dossier(), { contractNumber: 'C-42', effectiveDate: '2027-01-01' });
+
+    // quand
+    view.subscriptionRequested.emit();
+    await fixture.whenStable();
+
+    // alors
+    expect(dialog.open).toHaveBeenCalledWith(SubscriptionDialogPresentationComponent, { maxWidth: '95vw' });
+    expect(store.recordAnswer).toHaveBeenCalledWith({ result: 'souscrit', contractNumber: 'C-42', effectiveDate: '2027-01-01' });
+  });
+
+  it('doit ne rien enregistrer quand la souscription est abandonnée', async () => {
+    // étant donné
+    const { fixture, view } = await setup(dossier(), undefined);
+
+    // quand
+    view.subscriptionRequested.emit();
+    await fixture.whenStable();
+
+    // alors
+    expect(store.recordAnswer).not.toHaveBeenCalled();
+  });
+
+  it('doit afficher puis effacer le message de réussite quand le store en publie un', async () => {
+    // étant donné
     const { fixture } = await setup();
+
+    // quand
     store.successMessage.set('Proposition envoyée.');
     await fixture.whenStable();
+
+    // alors
     expect(snackBar.open).toHaveBeenCalledWith('Proposition envoyée.', undefined, { duration: 4000 });
     expect(store.clearMessages).toHaveBeenCalled();
   });

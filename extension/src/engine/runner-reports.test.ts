@@ -36,27 +36,49 @@ describe('FormRunner : signalements du remplissage', () => {
     document.body.innerHTML = '';
   });
 
-  it('signale une première page sans champ (analyse)', async () => {
+  it('doit signaler une première page sans champ (analyse)', async () => {
+    // étant donné
     document.body.innerHTML = '<p>Bienvenue sur votre espace.</p>';
-    expect(await run()).toEqual([['analyze', 'no_fields']]);
+
+    // quand
+    const issues = await run();
+
+    // alors
+    expect(issues).toEqual([['analyze', 'no_fields']]);
   });
 
-  it('signale un formulaire dont aucun champ ne correspond au dossier (mapping)', async () => {
+  it('doit signaler un formulaire dont aucun champ ne correspond au dossier (mapping)', async () => {
+    // étant donné
     document.body.innerHTML = '<form><label for="x">Code interne XZ</label><input id="x" name="zz_code" /></form>';
-    expect(await run()).toContainEqual(['mapping', 'no_field_mapped']);
+
+    // quand
+    const issues = await run();
+
+    // alors
+    expect(issues).toContainEqual(['mapping', 'no_field_mapped']);
   });
 
-  it('signale un avancement du job non enregistré, sans interrompre le remplissage', async () => {
+  it('doit signaler un avancement du job non enregistré, sans interrompre le remplissage', async () => {
+    // étant donné
     document.body.innerHTML = '<p>Bienvenue sur votre espace.</p>';
+
+    // quand
     const issues = await run(async () => {
       throw new Error('hors ligne');
     });
+
+    // alors
     expect(issues).toContainEqual(['analyze', 'job_update_failed']);
   });
 
-  it('ne transmet que des codes connus', async () => {
+  it('doit ne transmettre que des codes connus', async () => {
+    // étant donné
     document.body.innerHTML = '<form><label for="n">Nom</label><input id="n" name="nom" /></form>';
+
+    // quand
     const issues = await run();
+
+    // alors
     for (const [step, issue] of issues) {
       expect(typeof step).toBe('string');
       expect(issue).not.toContain('Dupont');

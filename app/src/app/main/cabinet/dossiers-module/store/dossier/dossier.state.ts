@@ -1,4 +1,4 @@
-import { Assure, CanonicalData, CanonicalPath, Dossier, DossierEvent, Insurer, Member, Product } from '@shared';
+import { Assure, CanonicalData, CanonicalPath, Dossier, DossierEvent, Insurer, Member, OcrField, Product } from '@shared';
 import { NoticeState } from '../../../../../core/store-features/with-notice';
 import { AnswerPatch } from '../../services/dossiers.service';
 
@@ -50,6 +50,8 @@ export interface DossierState {
   removeStatus: 'idle' | 'pending' | 'done' | 'failed';
   /** Pièces du client en cours de lecture : un écran couvre le formulaire du brouillon jusqu'au remplissage. */
   clientPiecesReading: boolean;
+  /** Valeurs incertaines lues dans les documents, pour des champs encore vides : à confirmer par le courtier. */
+  readToConfirm: OcrField[];
   /** Ajout d'assureurs pendant la tarification en file ou en cours : le bouton reste grisé. */
   addingInsurers: boolean;
   /** Réponses reprises confirmées par le courtier (« C'est à jour »), en attendant la mise à jour du dossier. */
@@ -85,6 +87,7 @@ export const initialDossierState: DossierState = {
   closing: false,
   removeStatus: 'idle',
   clientPiecesReading: false,
+  readToConfirm: [],
   addingInsurers: false,
   confirmed: [],
 };

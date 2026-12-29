@@ -47,73 +47,115 @@ describe('ShellContainerComponent', () => {
     return { fixture, topbar: find(TopbarPresentationComponent)!, sidebar: find(SidebarPresentationComponent)!, find };
   }
 
-  it('barre du haut : nom (email à défaut), rôle, logo du cabinet, extension', async () => {
-    const { topbar } = await setup();
-    expect(topbar.displayName()).toBe('Léa Martin');
-    expect(topbar.email()).toBe('lea@b.fr');
-    expect(topbar.roleLabel()).toBe('Courtier');
-    expect(topbar.logoUrl()).toBe('https://cdn/logo.png');
-    expect(topbar.extension()).toEqual({ status: 'absent' });
+  describe('étant donné un courtier connecté', () => {
+    it('doit afficher dans la barre du haut le nom, le rôle, le logo du cabinet et l’extension', async () => {
+      // étant donné
+      const { topbar } = await setup();
 
-    TestBed.resetTestingModule();
+      // alors
+      expect(topbar.displayName()).toBe('Léa Martin');
+      expect(topbar.email()).toBe('lea@b.fr');
+      expect(topbar.roleLabel()).toBe('Courtier');
+      expect(topbar.logoUrl()).toBe('https://cdn/logo.png');
+      expect(topbar.extension()).toEqual({ status: 'absent' });
+    });
+
+    it('doit masquer les paramètres dans le menu', async () => {
+      // étant donné
+      const courtier = await setup({ role: 'courtier' });
+      const labels = (s: SidebarPresentationComponent) => s.sections().flatMap(section => section.items.map(item => item.label));
+
+      // alors
+      expect(labels(courtier.sidebar)).not.toContain('Paramètres');
+    });
+
+    it('doit le déconnecter quand il se déconnecte depuis la barre du haut ou le menu', async () => {
+      // étant donné
+      const { topbar, sidebar } = await setup();
+
+      // quand
+      topbar.signedOut.emit();
+      sidebar.signedOut.emit();
+
+      // alors
+      expect(auth.signOut).toHaveBeenCalledTimes(2);
+    });
+
+    it("doit masquer le bandeau de limite d'utilisateurs hors délai de grâce", async () => {
+      // étant donné
+      const normal = await setup();
+
+      // alors
+      expect(normal.find(LimitBannerPresentationComponent)).toBeUndefined();
+    });
+  });
+
+  it("doit afficher l'email à défaut de nom, et « Aucun cabinet » comme rôle, quand l'utilisateur n'a ni nom ni cabinet", async () => {
+    // étant donné
     const noName = await setup({ user: { email: 'paul@b.fr' }, role: null });
+
+    // alors
     expect(noName.topbar.displayName()).toBe('paul@b.fr');
     expect(noName.topbar.roleLabel()).toBe('Aucun cabinet');
   });
 
-  it('menu selon le rôle', async () => {
-    const courtier = await setup({ role: 'courtier' });
-    const labels = (s: SidebarPresentationComponent) => s.sections().flatMap(section => section.items.map(item => item.label));
-    expect(labels(courtier.sidebar)).not.toContain('Paramètres');
-
-    TestBed.resetTestingModule();
+  it("doit montrer les paramètres et la corbeille dans le menu de l'admin", async () => {
+    // étant donné
     const admin = await setup({ role: 'admin' });
+    const labels = (s: SidebarPresentationComponent) => s.sections().flatMap(section => section.items.map(item => item.label));
+
+    // alors
     expect(labels(admin.sidebar)).toEqual(expect.arrayContaining(['Paramètres', 'Corbeille']));
   });
 
-  describe('module affiché dans la barre du haut', () => {
-    it.each([
-      ['/espace/clients/a1?tab=1', 'Devis'],
-      ['/espace/dossiers/d1', 'Dossiers'],
-      ['/espace/dossiers/a-traiter', 'Mes dossiers à traiter'],
-      ['/espace/tableau-de-bord', 'Tableau de bord'],
-      ['/ailleurs', ''],
-    ])('%s → « %s »', async (url, title) => {
-      const { topbar } = await setup({ url });
-      expect(topbar.moduleTitle()).toBe(title);
-    });
+  it.each([
+    ['/espace/clients/a1?tab=1', 'Devis'],
+    ['/espace/dossiers/d1', 'Dossiers'],
+    ['/espace/dossiers/a-traiter', 'Mes dossiers à traiter'],
+    ['/espace/tableau-de-bord', 'Tableau de bord'],
+    ['/ailleurs', ''],
+  ])('doit afficher pour la page %s le module « %s » dans la barre du haut', async (url, title) => {
+    // étant donné
+    const { topbar } = await setup({ url });
 
-    it('suit la navigation', async () => {
-      const { fixture, topbar } = await setup({ url: '/espace' });
-      await TestBed.inject(Router).navigateByUrl('/espace/clients');
-      await fixture.whenStable();
-      expect(topbar.moduleTitle()).toBe('Devis');
-    });
+    // alors
+    expect(topbar.moduleTitle()).toBe(title);
   });
 
-  it('déconnexion depuis la barre du haut ou le menu', async () => {
-    const { topbar, sidebar } = await setup();
-    topbar.signedOut.emit();
-    sidebar.signedOut.emit();
-    expect(auth.signOut).toHaveBeenCalledTimes(2);
+  it('doit mettre à jour le module de la barre du haut quand le courtier navigue', async () => {
+    // étant donné
+    const { fixture, topbar } = await setup({ url: '/espace' });
+
+    // quand
+    await TestBed.inject(Router).navigateByUrl('/espace/clients');
+    await fixture.whenStable();
+
+    // alors
+    expect(topbar.moduleTitle()).toBe('Devis');
   });
 
-  it('bouton de menu seulement sur petit écran', async () => {
+  it('doit masquer le bouton de menu sur grand écran', async () => {
+    // étant donné
     const desktop = await setup({ mobile: false });
-    expect(desktop.topbar.showMenuButton()).toBe(false);
 
-    TestBed.resetTestingModule();
+    // alors
+    expect(desktop.topbar.showMenuButton()).toBe(false);
+  });
+
+  it('doit afficher le bouton de menu sur petit écran', async () => {
+    // étant donné
     const mobile = await setup({ mobile: true });
+
+    // alors
     expect(mobile.topbar.showMenuButton()).toBe(true);
   });
 
-  it("bandeau de limite d'utilisateurs seulement pendant ou après le délai de grâce", async () => {
-    const normal = await setup();
-    expect(normal.find(LimitBannerPresentationComponent)).toBeUndefined();
-
-    TestBed.resetTestingModule();
+  it("doit afficher le bandeau de limite d'utilisateurs pendant ou après le délai de grâce", async () => {
+    // étant donné
     const graceEndsAt = new Date('2999-01-01').getTime();
     const limited = await setup({ role: 'admin', graceEndsAt });
+
+    // alors
     const banner = limited.find(LimitBannerPresentationComponent)!;
     expect([banner.graceEndsAt(), banner.maxUtilisateurs(), banner.role()]).toEqual([graceEndsAt, 3, 'admin']);
   });

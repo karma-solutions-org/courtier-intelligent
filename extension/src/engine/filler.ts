@@ -1,4 +1,4 @@
-import { FORBIDDEN_NAV_LABEL } from '@shared';
+import { CHOICE_SYNONYMS, FORBIDDEN_NAV_LABEL } from '@shared';
 import { analyzeForm, customValueOf, isLabelStyledChoice, type FieldOption, type FormField } from './analyzer';
 import type { FillValue } from './plan';
 import { containsPhrase, normalize, words } from './text';
@@ -89,50 +89,8 @@ export function formatDate(iso: string, field: FormField): string | null {
 
 // ── Choix (select, radio) : valeurs canoniques → libellés de l'extranet ─────
 
-/** Façons de nommer, chez un assureur, les valeurs canoniques du questionnaire. */
-const CHOICE_SYNONYMS: Record<string, string[]> = {
-  prive: ['prive', 'personnel', 'loisirs', 'promenade', 'usage prive'],
-  prive_trajet: ['trajet', 'trajets', 'domicile travail', 'prive et trajet'],
-  professionnel: ['professionnel', 'pro', 'affaires', 'deplacements professionnels', 'tournees'],
-  garage_prive: ['garage', 'box', 'garage ferme', 'garage prive'],
-  parking_ferme: ['parking ferme', 'parking', 'parking securise', 'parking prive'],
-  voie_publique: ['voie publique', 'rue', 'dans la rue', 'sur la voie publique'],
-  voiture: ['voiture', 'vp', 'vehicule de tourisme', 'tourisme', 'auto'],
-  utilitaire: ['utilitaire', 'vu', 'camionnette', 'vehicule utilitaire'],
-  moto: ['moto', 'deux roues', '2 roues', 'motocyclette'],
-  AAC: ['aac', 'conduite accompagnee'],
-  // Civilité : « Monsieur / Madame » (Zephir) ↔ « Homme / Femme » (Oyat).
-  Monsieur: ['homme', 'masculin', 'monsieur', 'm', 'mr'],
-  Madame: ['femme', 'feminin', 'madame', 'mme'],
-  non_paiement: ['non paiement', 'defaut de paiement', 'impaye', 'cotisation'],
-  sinistres: ['sinistre', 'sinistralite'],
-  fausse_declaration: ['fausse declaration', 'declaration inexacte'],
-  alcoolemie: ['alcool', 'alcoolemie', 'stupefiants'],
-  autre: ['autre', 'autres'],
-  // Catégorie socio-professionnelle.
-  salarie_prive: ['salarie', 'salarie du prive', 'salarie secteur prive', 'employe', 'salarie non cadre'],
-  salarie_public: ['fonctionnaire', 'salarie du public', 'agent public', 'secteur public'],
-  cadre: ['cadre', 'cadre superieur', 'profession intermediaire'],
-  artisan_commercant: ['artisan', 'commercant', 'artisan commercant', 'chef d entreprise'],
-  profession_liberale: ['profession liberale', 'liberal', 'travailleur independant'],
-  retraite: ['retraite', 'retraites'],
-  etudiant: ['etudiant', 'eleve', 'apprenti'],
-  sans_profession: ['sans profession', 'sans emploi', 'demandeur d emploi', 'chomeur', 'au foyer'],
-  // Type de sinistre.
-  materiel: ['materiel', 'dommages materiels', 'accident materiel', 'dommage materiel'],
-  corporel: ['corporel', 'dommages corporels', 'accident corporel', 'dommage corporel'],
-  bris_de_glace: ['bris de glace', 'bris de glaces', 'bdg', 'vitrage'],
-  vol: ['vol', 'vol du vehicule', 'tentative de vol'],
-  incendie: ['incendie', 'feu'],
-  // Énergie du véhicule : les extranets reprennent souvent les codes de la carte grise (P.3).
-  diesel: ['diesel', 'gazole', 'gasoil', 'go'],
-  essence: ['essence', 'es', 'sans plomb', 'super'],
-  hybride: ['hybride', 'hybride essence', 'hybride diesel', 'eh', 'gh'],
-  hybride_rechargeable: ['hybride rechargeable', 'phev', 'ee', 'gl'],
-  electrique: ['electrique', 'el', 'electricite'],
-  gpl: ['gpl', 'gaz de petrole liquefie', 'pe'],
-  ethanol: ['ethanol', 'e85', 'superethanol', 'fe'],
-};
+/** Choix plus large, vrai lui aussi, quand l'extranet ne propose pas le précis : la conduite accompagnée donne un permis B. */
+const BROADER_CHOICE: Record<string, string> = { AAC: 'B' };
 
 const YES = ['oui','yes', 'true', 'vrai', '1', 'o', 'y'];
 const NO = ['non', 'no', 'false', 'faux', '0', 'n'];
@@ -232,7 +190,8 @@ export function matchOption(options: FieldOption[], value: FillValue): FieldOpti
       .sort((a, b) => b.score - a.score);
     if (scored[0]?.score > 0 && (scored.length === 1 || scored[0].score > scored[1].score)) return scored[0].o;
   }
-  return null;
+  const broader = BROADER_CHOICE[wanted];
+  return broader ? matchOption(candidates, broader) : null;
 }
 
 // ── Immatriculation : avec ou sans séparateurs, selon ce que demande l'extranet ──

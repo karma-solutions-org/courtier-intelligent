@@ -27,27 +27,40 @@ async function setup(change: (host: HostComponent) => void = () => {}) {
 }
 
 describe('CardPresentationComponent', () => {
-  it('titre, sous-titre, actions et contenu projetés', async () => {
+  it('doit afficher le titre, le sous-titre, les actions et le contenu projetés', async () => {
+    // étant donné
     const { root } = await setup(host => host.subtitle.set('12 clients'));
+
+    // alors
     await expect.element(root.getByRole('heading', { name: 'Portefeuille' })).toBeVisible();
     await expect.element(root.getByText('12 clients')).toBeVisible();
     await expect.element(root.getByRole('button', { name: 'Exporter' })).toBeVisible();
     await expect.element(root.getByText('Contenu de la carte')).toBeVisible();
   });
 
-  it("sans titre ni sous-titre : pas d'en-tête (ni d'actions), le contenu reste", async () => {
+  it("doit masquer l'en-tête et les actions mais garder le contenu quand il n'y a ni titre ni sous-titre", async () => {
+    // étant donné
     const { card, root } = await setup(host => host.heading.set(undefined));
+
+    // alors
     expect(card.querySelector('header')).toBeNull();
     await expect.element(root.getByRole('button', { name: 'Exporter' })).not.toBeInTheDocument();
     await expect.element(root.getByText('Contenu de la carte')).toBeVisible();
   });
 
-  it('marge intérieure par défaut, contenu collé aux bords sur demande', async () => {
+  it('doit avoir une marge intérieure par défaut', async () => {
+    // étant donné
     const padded = await setup();
-    expect(padded.card.classList).toContain('padded');
 
-    TestBed.resetTestingModule();
+    // alors
+    expect(padded.card.classList).toContain('padded');
+  });
+
+  it('doit coller le contenu aux bords quand la marge intérieure est désactivée', async () => {
+    // étant donné
     const flush = await setup(host => host.padded.set(false));
+
+    // alors
     expect(flush.card.classList).toContain('flush');
     expect(flush.card.classList).not.toContain('padded');
   });

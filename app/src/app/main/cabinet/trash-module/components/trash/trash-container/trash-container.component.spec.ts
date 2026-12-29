@@ -52,14 +52,20 @@ describe('TrashContainerComponent', () => {
     return { fixture, view };
   }
 
-  it('transmet les groupes visibles et les filtres', async () => {
+  it('doit transmettre les groupes visibles et les filtres', async () => {
+    // étant donné
     const { view } = await setup();
+
+    // alors
     expect(view.groups()).toEqual([GROUP]);
     expect([view.query(), view.kind(), view.period(), view.hasFilters()]).toEqual(['lea', 'assure', 7, true]);
   });
 
-  it('chaque action passe au store', async () => {
+  it('doit passer chaque action au store', async () => {
+    // étant donné
     const { view } = await setup();
+
+    // quand
     view.queryChanged.emit('paul');
     view.kindChanged.emit('dossier');
     view.periodChanged.emit(30);
@@ -68,6 +74,8 @@ describe('TrashContainerComponent', () => {
     view.restoreRequested.emit(ROW);
     view.deleteRequested.emit(ROW);
     view.loadMore.emit('dossier');
+
+    // alors
     expect(store.setQuery).toHaveBeenCalledWith('paul');
     expect(store.setKind).toHaveBeenCalledWith('dossier');
     expect(store.setPeriod).toHaveBeenCalledWith(30);
@@ -78,10 +86,15 @@ describe('TrashContainerComponent', () => {
     expect(store.loadMore).toHaveBeenCalledWith('dossier');
   });
 
-  it('message du store affiché une fois, puis effacé', async () => {
+  it('doit afficher une fois le message du store, puis l’effacer', async () => {
+    // étant donné
     const { fixture } = await setup();
+
+    // quand
     store.notice.set({ text: 'Client restauré.', duration: 4000 });
     await fixture.whenStable();
+
+    // alors
     expect(snackBar.open).toHaveBeenCalledWith('Client restauré.', undefined, { duration: 4000 });
     expect(store.clearNotice).toHaveBeenCalled();
   });

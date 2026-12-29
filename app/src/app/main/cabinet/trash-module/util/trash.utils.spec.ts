@@ -21,44 +21,74 @@ const sources = (overrides: Partial<TrashSources>): TrashSources => ({
 });
 
 describe('trashGroups', () => {
-  it('bloque un dossier dont le client est dans la corbeille', () => {
-    const [, dossiers] = trashGroups(
-      sources({ deletedAssures: { items: [assure({})], hasMore: false, loaded: true }, deletedDossiers: { items: [dossier({})], hasMore: false, loaded: true } }),
-    );
+  it('doit bloquer un dossier dont le client est dans la corbeille', () => {
+    // étant donné
+    const trash = sources({ deletedAssures: { items: [assure({})], hasMore: false, loaded: true }, deletedDossiers: { items: [dossier({})], hasMore: false, loaded: true } });
+
+    // quand
+    const [, dossiers] = trashGroups(trash);
+
+    // alors
     expect(dossiers.rows[0].blocked).toContain('restaurez le client');
   });
 
-  it('range les dossiers partis avec leur client sur la ligne du client, protégée s’il a une proposition envoyée', () => {
-    const [clients, dossiers] = trashGroups(
-      sources({
-        deletedAssures: { items: [assure({})], hasMore: false, loaded: true },
-        deletedDossiers: { items: [dossier({ deletedWith: 'a1', status: 'proposition_envoyee' })], hasMore: false, loaded: true },
-      }),
-    );
+  it('doit ranger les dossiers partis avec leur client sur la ligne du client, protégée s’il a une proposition envoyée', () => {
+    // étant donné
+    const trash = sources({
+      deletedAssures: { items: [assure({})], hasMore: false, loaded: true },
+      deletedDossiers: { items: [dossier({ deletedWith: 'a1', status: 'proposition_envoyee' })], hasMore: false, loaded: true },
+    });
+
+    // quand
+    const [clients, dossiers] = trashGroups(trash);
+
+    // alors
     expect(dossiers.rows).toEqual([]);
     expect(clients.rows[0].protected).toBe(true);
   });
 
-  it('affiche un chargement tant que la première réponse n’est pas arrivée', () => {
-    const [clients] = trashGroups(sources({ deletedAssures: { items: [], hasMore: false, loaded: false } }));
+  it('doit afficher un chargement tant que la première réponse n’est pas arrivée', () => {
+    // étant donné
+    const trash = sources({ deletedAssures: { items: [], hasMore: false, loaded: false } });
+
+    // quand
+    const [clients] = trashGroups(trash);
+
+    // alors
     expect(clients.loading).toBe(true);
   });
 });
 
 describe('visibleTrashGroups', () => {
-  const groups = trashGroups(
-    sources({
-      deletedAssures: { items: [assure({}), assure({ id: 'a2', firstName: 'Paul', lastName: 'Durand', deletedAt: at(now - 40 * 86_400_000) })], hasMore: false, loaded: true },
-    }),
-  );
+  describe('étant donné un client supprimé à l’instant et un autre il y a 40 jours', () => {
+    const groups = trashGroups(
+      sources({
+        deletedAssures: { items: [assure({}), assure({ id: 'a2', firstName: 'Paul', lastName: 'Durand', deletedAt: at(now - 40 * 86_400_000) })], hasMore: false, loaded: true },
+      }),
+    );
 
-  it('filtre sur le texte, sans tenir compte des accents', () => {
-    const [clients] = visibleTrashGroups(groups, { query: 'elodie', kind: 'all', period: 0 }, false);
-    expect(clients.rows.map((row) => row.id)).toEqual(['a1']);
-  });
+    it('doit filtrer sur le texte, sans tenir compte des accents', () => {
+      // quand
+      const [clients] = visibleTrashGroups(groups, { query: 'elodie', kind: 'all', period: 0 }, false);
 
-  it('filtre sur la période de suppression et le type', () => {
-    expect(visibleTrashGroups(groups, { query: '', kind: 'all', period: 30 }, false)[0].rows.map((row) => row.id)).toEqual(['a1']);
-    expect(visibleTrashGroups(groups, { query: '', kind: 'dossier', period: 0 }, false).map((group) => group.kind)).toEqual(['dossier']);
+      // alors
+      expect(clients.rows.map((row) => row.id)).toEqual(['a1']);
+    });
+
+    it('doit filtrer sur la période de suppression', () => {
+      // quand
+      const [clients] = visibleTrashGroups(groups, { query: '', kind: 'all', period: 30 }, false);
+
+      // alors
+      expect(clients.rows.map((row) => row.id)).toEqual(['a1']);
+    });
+
+    it('doit filtrer sur le type', () => {
+      // quand
+      const visible = visibleTrashGroups(groups, { query: '', kind: 'dossier', period: 0 }, false);
+
+      // alors
+      expect(visible.map((group) => group.kind)).toEqual(['dossier']);
+    });
   });
 });

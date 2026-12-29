@@ -16,7 +16,7 @@
   [summary]="store.summary()"
   (launchAll)="store.launchAll()"
   (launch)="launch($event)"
-  (cancel)="cancel($event)"
+  (cancelRequested)="cancel($event)"
   (openExtranet)="openExtranet($event)"
   (answered)="complete($event.card, $event.answers)"
   (manualEntry)="openManualEntry($event)"

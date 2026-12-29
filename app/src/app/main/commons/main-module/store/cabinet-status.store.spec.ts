@@ -9,12 +9,15 @@ import { CabinetStatusService } from '../services/cabinet-status.service';
 import { CabinetStatusStore } from './cabinet-status.store';
 
 describe('CabinetStatusService', () => {
-  it('lit le cabinet dans sa collection', async () => {
+  it('doit lire le cabinet dans sa collection', async () => {
+    // étant donné
     const database = new FakeDatabaseProvider().givenDocument('ci_cabinets/c1', { id: 'c1', name: 'Cabinet' });
     TestBed.configureTestingModule({ providers: [{ provide: DatabaseProvider, useValue: database }] });
 
+    // quand
     const cabinet = await firstValueFrom(TestBed.inject(CabinetStatusService).watchCabinet('c1'));
 
+    // alors
     expect(cabinet?.name).toBe('Cabinet');
     expect(database.calls).toEqual([{ method: 'watchDocument', path: 'ci_cabinets/c1' }]);
   });
@@ -40,32 +43,41 @@ describe('CabinetStatusStore', () => {
     TestBed.tick();
   });
 
-  it("suit le cabinet de l'utilisateur connecté", () => {
+  it("doit suivre le cabinet de l'utilisateur connecté", () => {
+    // alors
     expect(watchCabinet).toHaveBeenCalledExactlyOnceWith('c1');
     expect(store.cabinet()?.id).toBe('c1');
     expect(store.graceEndsAt()).toBeNull();
     expect(store.maxUtilisateurs()).toBeNull();
   });
 
-  it('expose la fin du délai de grâce et la limite de l’offre quand le cabinet la dépasse', () => {
+  it('doit exposer la fin du délai de grâce et la limite de l’offre quand le cabinet la dépasse', () => {
+    // quand
     cabinet$.next({ id: 'c1', graceEndsAt: { toMillis: () => 1_700_000_000_000 }, limits: { maxUtilisateurs: 3 } } as unknown as Cabinet);
 
+    // alors
     expect(store.graceEndsAt()).toBe(1_700_000_000_000);
     expect(store.maxUtilisateurs()).toBe(3);
   });
 
-  it('se vide à la déconnexion', () => {
+  it('doit se vider quand l’utilisateur se déconnecte', () => {
+    // quand
     cabinetId.set(null);
     TestBed.tick();
 
+    // alors
     expect(store.cabinet()).toBeNull();
   });
 
-  it('un refus de lecture est ignoré ici (la déconnexion automatique s’en charge)', () => {
+  it('doit ignorer un refus de lecture (la déconnexion automatique s’en charge)', () => {
+    // étant donné
     watchCabinet.mockReturnValueOnce(throwError(() => ({ code: 'permission-denied' })));
+
+    // quand
     cabinetId.set('c2');
     TestBed.tick();
 
+    // alors
     expect(store.cabinet()).toBeNull();
   });
 });

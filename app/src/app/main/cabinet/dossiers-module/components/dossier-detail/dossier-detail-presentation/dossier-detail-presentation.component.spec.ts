@@ -55,20 +55,26 @@ async function setup(inputs: Record<string, unknown> = {}) {
 }
 
 describe('DossierDetailPresentationComponent', () => {
-  it('en-tête : référence, statut, client, produit, et retour à l’espace client', async () => {
+  it('doit afficher en en-tête la référence, le statut, le client, le produit, et le retour à l’espace client', async () => {
+    // étant donné
     const { root } = await setup();
+
+    // alors
     await expect.element(root.getByRole('heading', { name: 'AUTO-2026-0042' })).toBeVisible();
     await expect.element(root.getByText('Tarification').first()).toBeVisible();
     await expect.element(root.getByText(/Léa Martin · Auto ·/)).toBeVisible();
     await expect.element(root.getByRole('link', { name: /Retour à l'espace client/ })).toHaveAttribute('href', '/espace/clients/cl1');
   });
 
-  describe('frise des étapes', () => {
+  describe('étant donné la frise des étapes', () => {
     const step = (root: Awaited<ReturnType<typeof setup>>['root'], label: string) =>
       root.getByRole('list', { name: 'Étapes du dossier' }).getByRole('button', { name: new RegExp(label) });
 
-    it('ouvre les étapes déjà atteintes, pas les suivantes', async () => {
+    it('doit ouvrir les étapes déjà atteintes, pas les suivantes', async () => {
+      // étant donné
       const { root } = await setup();
+
+      // alors
       await expect.element(step(root, 'Informations')).toBeEnabled();
       await expect.element(step(root, 'Couverture')).toBeEnabled();
       await expect.element(step(root, 'Tarification')).toBeEnabled();
@@ -76,82 +82,127 @@ describe('DossierDetailPresentationComponent', () => {
       await expect.element(step(root, 'Proposition')).toBeDisabled();
     });
 
-    it('un brouillon ne donne accès qu’aux informations', async () => {
+    it('doit ne donner accès qu’aux informations pour un brouillon', async () => {
+      // étant donné
       const { root } = await setup({ dossier: dossier({ status: 'brouillon', needAnalysis: null }) });
+
+      // alors
       await expect.element(step(root, 'Informations')).toBeEnabled();
       await expect.element(step(root, 'Couverture')).toBeDisabled();
     });
 
-    it('cliquer une étape la demande', async () => {
+    it('doit demander une étape quand le courtier la clique', async () => {
+      // étant donné
       const { root, events } = await setup();
+
+      // quand
       await step(root, 'Couverture').click();
+
+      // alors
       expect(events).toEqual([['view', 'need']]);
     });
   });
 
-  it("« Historique » se referme sur l'étape en cours", async () => {
+  it("doit revenir à l'étape en cours quand le courtier referme « Historique »", async () => {
+    // étant donné
     const { root, events } = await setup({ selected: 'history', currentStage: 'pricing' });
+
+    // quand
     await root.getByRole('button', { name: /Historique/ }).click();
+
+    // alors
     expect(events).toEqual([['view', 'pricing']]);
   });
 
-  it('change le courtier en charge', async () => {
+  it('doit demander le changement du courtier en charge quand on en choisit un autre', async () => {
+    // étant donné
     const { root, events } = await setup();
+
+    // quand
     await root.getByRole('combobox', { name: 'Courtier en charge' }).click();
     await page.getByRole('option', { name: 'paul@b.fr' }).click();
+
+    // alors
     expect(events).toEqual([['assign', 'u2']]);
   });
 
-  describe('classement sans suite', () => {
-    it('possible tant que le dossier n’est pas clos', async () => {
-      const { root, events } = await setup();
-      await root.getByRole('button', { name: /Classer sans suite/ }).click();
-      expect(events).toEqual([['close', { id: 'd1', reference: 'AUTO-2026-0042' }]]);
-    });
+  it('doit demander le classement sans suite quand le courtier le choisit sur un dossier pas encore clos', async () => {
+    // étant donné
+    const { root, events } = await setup();
 
-    it('dossier clos : plus de bouton, et le motif est rappelé', async () => {
-      const { root } = await setup({
-        dossier: dossier({ status: 'sans_suite', outcome: { motif: 'Client injoignable' } } as unknown as Partial<Dossier>),
-      });
-      await expect.element(root.getByRole('button', { name: /Classer sans suite/ })).not.toBeInTheDocument();
-      await expect.element(root.getByText(/Dossier classé sans suite : Client injoignable/)).toBeVisible();
-    });
+    // quand
+    await root.getByRole('button', { name: /Classer sans suite/ }).click();
+
+    // alors
+    expect(events).toEqual([['close', { id: 'd1', reference: 'AUTO-2026-0042' }]]);
   });
 
-  describe('suppression', () => {
-    it('réservée à l’administrateur', async () => {
-      const { root } = await setup({ isAdmin: false });
-      await expect.element(root.getByRole('button', { name: /Supprimer le dossier/ })).not.toBeInTheDocument();
+  it('doit retirer le bouton de classement et rappeler le motif pour un dossier clos', async () => {
+    // étant donné
+    const { root } = await setup({
+      dossier: dossier({ status: 'sans_suite', outcome: { motif: 'Client injoignable' } } as unknown as Partial<Dossier>),
     });
 
-    it('demande une confirmation avant de mettre à la corbeille', async () => {
-      const first = await setup({ isAdmin: true });
-      await first.root.getByRole('button', { name: /Supprimer le dossier/ }).click();
-      expect(first.events).toEqual([['confirmDelete', true]]);
-
-      TestBed.resetTestingModule();
-      const confirm = await setup({ isAdmin: true, confirmingDelete: true });
-      await expect.element(confirm.root.getByText(/Mettre ce dossier dans la corbeille \?/)).toBeVisible();
-      await confirm.root.getByRole('button', { name: 'Supprimer', exact: true }).click();
-      await confirm.root.getByRole('button', { name: 'Annuler' }).click();
-      expect(confirm.events).toEqual([['remove', 'd1'], ['confirmDelete', false]]);
-    });
-
-    it('dossier déjà dans la corbeille : signalé, ni suppression ni classement', async () => {
-      const { root } = await setup({ isAdmin: true, dossier: dossier({ deletedAt: { toMillis: () => 1 } } as unknown as Partial<Dossier>) });
-      await expect.element(root.getByText(/Ce dossier est dans la corbeille/)).toBeVisible();
-      await expect.element(root.getByRole('button', { name: /Supprimer le dossier/ })).not.toBeInTheDocument();
-      await expect.element(root.getByRole('button', { name: /Classer sans suite/ })).not.toBeInTheDocument();
-    });
+    // alors
+    await expect.element(root.getByRole('button', { name: /Classer sans suite/ })).not.toBeInTheDocument();
+    await expect.element(root.getByText(/Dossier classé sans suite : Client injoignable/)).toBeVisible();
   });
 
-  it('brouillon : propose de le reprendre', async () => {
+  it('doit ne proposer la suppression qu’à l’administrateur', async () => {
+    // étant donné
+    const { root } = await setup({ isAdmin: false });
+
+    // alors
+    await expect.element(root.getByRole('button', { name: /Supprimer le dossier/ })).not.toBeInTheDocument();
+  });
+
+  it('doit demander une confirmation quand l’administrateur clique « Supprimer le dossier »', async () => {
+    // étant donné
+    const first = await setup({ isAdmin: true });
+
+    // quand
+    await first.root.getByRole('button', { name: /Supprimer le dossier/ }).click();
+
+    // alors
+    expect(first.events).toEqual([['confirmDelete', true]]);
+  });
+
+  it('doit mettre à la corbeille ou annuler quand l’administrateur répond à la confirmation', async () => {
+    // étant donné
+    const confirm = await setup({ isAdmin: true, confirmingDelete: true });
+    await expect.element(confirm.root.getByText(/Mettre ce dossier dans la corbeille \?/)).toBeVisible();
+
+    // quand
+    await confirm.root.getByRole('button', { name: 'Supprimer', exact: true }).click();
+    await confirm.root.getByRole('button', { name: 'Annuler' }).click();
+
+    // alors
+    expect(confirm.events).toEqual([['remove', 'd1'], ['confirmDelete', false]]);
+  });
+
+  it('doit signaler un dossier déjà dans la corbeille, sans suppression ni classement', async () => {
+    // étant donné
+    const { root } = await setup({ isAdmin: true, dossier: dossier({ deletedAt: { toMillis: () => 1 } } as unknown as Partial<Dossier>) });
+
+    // alors
+    await expect.element(root.getByText(/Ce dossier est dans la corbeille/)).toBeVisible();
+    await expect.element(root.getByRole('button', { name: /Supprimer le dossier/ })).not.toBeInTheDocument();
+    await expect.element(root.getByRole('button', { name: /Classer sans suite/ })).not.toBeInTheDocument();
+  });
+
+  it('doit proposer de reprendre un brouillon', async () => {
+    // étant donné
     const { root } = await setup({ dossier: dossier({ status: 'brouillon', needAnalysis: null }) });
+
+    // alors
     await expect.element(root.getByRole('link', { name: 'Reprendre le brouillon' })).toHaveAttribute('href', '/espace/dossiers/d1/brouillon');
   });
 
-  it("affiche l'erreur", async () => {
+  it("doit afficher l'erreur", async () => {
+    // étant donné
     const { root } = await setup({ error: 'Enregistrement impossible.' });
+
+    // alors
     await expect.element(root.getByRole('alert')).toHaveTextContent('Enregistrement impossible.');
   });
 });

@@ -26,7 +26,8 @@ const SCHEMA: QuestionnaireSection[] = [
 ];
 
 describe('Reprise du dernier dossier du client', () => {
-  it('reprend véhicule, conducteur et antécédents, pas le client ; les antécédents sont à vérifier', () => {
+  it('doit reprendre véhicule, conducteur et antécédents, pas le client, en laissant les antécédents à vérifier', () => {
+    // quand
     const { data, toVerify } = reusableAnswers(SCHEMA, {
       'client.lastName': 'Ancien nom',
       'vehicle.brand': 'Peugeot',
@@ -35,6 +36,7 @@ describe('Reprise du dernier dossier du client', () => {
       'insuranceHistory.bonusMalus': { value: 0.85, knowledge: 'KNOWN' },
     } as never);
 
+    // alors
     expect(data).toEqual({
       'vehicle.brand': 'Peugeot',
       'driver.licenseDate': '2010-05-01',
@@ -44,7 +46,8 @@ describe('Reprise du dernier dossier du client', () => {
     expect(toVerify).toEqual(['insuranceHistory.previousInsurer', 'insuranceHistory.bonusMalus']);
   });
 
-  it("ignore les réponses vides, hors questionnaire ou devenues invalides", () => {
+  it("doit ignorer les réponses vides, hors questionnaire ou devenues invalides", () => {
+    // quand
     const { data, toVerify } = reusableAnswers(SCHEMA, {
       'vehicle.brand': '',
       'vehicle.usage': 'choix-retire',
@@ -53,6 +56,7 @@ describe('Reprise du dernier dossier du client', () => {
       'insuranceHistory.bonusMalus': { value: 9, knowledge: 'KNOWN' },
     } as never);
 
+    // alors
     expect(data).toEqual({});
     expect(toVerify).toEqual([]);
   });

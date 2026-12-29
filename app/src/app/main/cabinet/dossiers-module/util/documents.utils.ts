@@ -1,4 +1,4 @@
-import { CanonicalData, CanonicalPath, CanonicalValue, isAnalyzableDocumentType, isKnownValue, OCR_CONFIDENCE_THRESHOLD, OcrField } from '@shared';
+import { CanonicalData, CanonicalPath, CanonicalValue, foldText, isAnalyzableDocumentType, isAnswered, isKnownValue, OCR_CONFIDENCE_THRESHOLD, OcrField, QuestionnaireSection, questionsOf } from '@shared';
 import { PickedDocumentType } from '../models/document-import.model';
 
 /** Le fichier sera lu par l'IA : type reconnu automatiquement, ou type qui s'y prête. */
@@ -20,6 +20,39 @@ export function mergeOcrFields(fields: OcrField[]): OcrField[] {
     if (!current || field.confidence > current.confidence) best.set(field.canonicalPath, field);
   }
   return [...best.values()];
+}
+
+/**
+ * Valeurs lues qui répondent à une question du dossier. L'IA lit toutes les questions du produit, y compris celles
+ * d'extranets non choisis pour ce dossier : le serveur les refuse, et une seule ferait refuser tout l'enregistrement.
+ */
+export function fieldsOfDossier(fields: OcrField[], sections: QuestionnaireSection[]): OcrField[] {
+  const paths = new Set(questionsOf(sections).map(question => question.canonicalPath));
+  return fields.filter(field => paths.has(field.canonicalPath));
+}
+
+/**
+ * Date de naissance lue pour le conducteur (permis) ou le souscripteur (CIN) : c'est aussi celle de l'autre quand le
+ * dossier et les documents leur donnent le même nom et le même prénom. Deux noms différents, ou un nom manquant : rien.
+ */
+export function withSamePersonBirthDate(fields: OcrField[], answers: CanonicalData): OcrField[] {
+  const read = new Map(fields.map(field => [field.canonicalPath, field]));
+  const name = (path: CanonicalPath): string => {
+    const value = isAnswered(answers[path]) ? answers[path] : read.get(path)?.value;
+    return typeof value === 'string' ? foldText(value).replace(/[^a-z]+/g, ' ').trim() : '';
+  };
+  const same = (a: CanonicalPath, b: CanonicalPath) => name(a) !== '' && name(a) === name(b);
+  if (!same('client.lastName', 'driver.lastName') || !same('client.firstName', 'driver.firstName')) return fields;
+  const added = (
+    [
+      ['client.birthDate', 'driver.birthDate'],
+      ['driver.birthDate', 'client.birthDate'],
+    ] as [CanonicalPath, CanonicalPath][]
+  ).flatMap(([target, source]) => {
+    const field = read.get(source);
+    return field && !read.has(target) && !isAnswered(answers[target]) ? [{ ...field, canonicalPath: target }] : [];
+  });
+  return [...fields, ...added];
 }
 
 /** Réponses à appliquer au dossier : uniquement les valeurs cochées par le courtier. */

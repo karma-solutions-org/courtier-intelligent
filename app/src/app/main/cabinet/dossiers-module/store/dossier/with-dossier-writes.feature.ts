@@ -207,6 +207,7 @@ export function withDossierWrites() {
             saveStatus: 'idle',
             error: null,
             confirmed: [],
+            readToConfirm: [],
           }),
         setAutosave: (autosave: boolean) => patchState(store, { autosave }),
         clearMessages: () => patchState(store, { error: null, successMessage: null }),

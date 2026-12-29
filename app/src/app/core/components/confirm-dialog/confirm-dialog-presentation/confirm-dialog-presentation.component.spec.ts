@@ -20,27 +20,43 @@ describe('ConfirmDialogPresentationComponent', () => {
 
   const DATA: ConfirmDialogData = { title: 'Supprimer le client ?', message: 'Il ira dans la corbeille.', confirm: 'Supprimer' };
 
-  it('titre et message', async () => {
+  it('doit afficher le titre et le message', async () => {
+    // étant donné
     const { dialog } = await open(DATA);
+
+    // alors
     await expect.element(dialog.getByRole('heading', { name: 'Supprimer le client ?' })).toBeVisible();
     await expect.element(dialog.getByText('Il ira dans la corbeille.')).toBeVisible();
   });
 
-  it('confirmer rend true', async () => {
+  it('doit rendre true quand le courtier confirme', async () => {
+    // étant donné
     const { dialog, results } = await open(DATA);
+
+    // quand
     await dialog.getByRole('button', { name: 'Supprimer' }).click();
+
+    // alors
     await expect.poll(() => results).toEqual([true]);
   });
 
-  it('annuler rend false ; le focus part sur « Annuler » (Entrée ne confirme pas par mégarde)', async () => {
+  it('doit placer le focus sur « Annuler » (Entrée ne confirme pas par mégarde) et rendre false quand le courtier annule', async () => {
+    // étant donné
     const { dialog, results } = await open(DATA);
     await expect.element(dialog.getByRole('button', { name: 'Annuler' })).toHaveFocus();
+
+    // quand
     await dialog.getByRole('button', { name: 'Annuler' }).click();
+
+    // alors
     await expect.poll(() => results).toEqual([false]);
   });
 
-  it('libellé d’annulation personnalisé, action destructive marquée', async () => {
+  it('doit afficher le libellé d’annulation personnalisé et marquer l’action destructive', async () => {
+    // étant donné
     const { dialog } = await open({ ...DATA, cancel: 'Garder', destructive: true });
+
+    // alors
     await expect.element(dialog.getByRole('button', { name: 'Garder' })).toBeVisible();
     await expect.element(dialog.getByRole('button', { name: 'Supprimer' })).toHaveClass('danger');
   });

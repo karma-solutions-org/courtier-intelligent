@@ -28,22 +28,31 @@ async function setup(inputs: Record<string, unknown> = {}) {
 }
 
 describe('DossiersToProcessPresentationComponent', () => {
-  it('chargement : pas encore de total', async () => {
+  it('doit afficher le titre sans total pendant le chargement', async () => {
+    // étant donné
     const root = await setup({ loaded: false });
+
+    // alors
     await expect.element(root.getByRole('heading', { level: 1 })).toHaveTextContent('Mes dossiers à traiter');
     await expect.element(root.getByText('Chargement…')).toBeInTheDocument();
   });
 
-  it('liste vide', async () => {
+  it("doit afficher un total de zéro et un message quand la liste est vide", async () => {
+    // étant donné
     const root = await setup({ rows: [] });
+
+    // alors
     await expect.element(root.getByRole('heading', { level: 1 })).toHaveTextContent('Mes dossiers à traiter (0)');
     await expect.element(root.getByText('Aucun dossier ne vous attend. Bravo !')).toBeVisible();
   });
 
-  it('une ligne par dossier : référence, client, produit, dernière activité (création à défaut)', async () => {
+  it('doit afficher une ligne par dossier : référence, client, produit, dernière activité (création à défaut)', async () => {
+    // étant donné
     const root = await setup({
       rows: [row('d1', 'complet', 'AUTO-0001', { updatedAt: at('2026-11-05T10:00:00') }), row('d2', 'brouillon', '')],
     });
+
+    // alors
     await expect.element(root.getByRole('heading', { level: 1 })).toHaveTextContent('Mes dossiers à traiter (2)');
     await expect.element(root.getByText('AUTO-0001')).toBeVisible();
     await expect.element(root.getByText('—', { exact: true })).toBeVisible();
@@ -52,8 +61,11 @@ describe('DossiersToProcessPresentationComponent', () => {
     await expect.element(root.getByText('1 oct. 2026')).toBeVisible();
   });
 
-  it("affiche l'erreur", async () => {
+  it("doit afficher l'erreur quand le chargement échoue", async () => {
+    // étant donné
     const root = await setup({ error: 'Chargement impossible.' });
+
+    // alors
     await expect.element(root.getByRole('alert')).toHaveTextContent('Chargement impossible.');
   });
 });

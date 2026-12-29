@@ -31,90 +31,125 @@ async function setup(inputs: { withCabinet?: boolean; isPending?: boolean; error
 }
 
 describe('SignupPresentationComponent', () => {
-  it('crée un compte et un cabinet : envoie le nom du cabinet sans espaces autour', async () => {
-    const t = await setup();
-    await expect.element(t.root.getByText(TEXT.subtitle)).toBeVisible();
+  describe('étant donné une inscription avec création de cabinet', () => {
+    it('doit émettre le nom du cabinet sans espaces autour quand le courtier crée son compte', async () => {
+      // étant donné
+      const t = await setup();
+      await expect.element(t.root.getByText(TEXT.subtitle)).toBeVisible();
 
-    await t.cabinet.fill('  Cabinet Martin  ');
-    await t.name.fill('Léa Martin');
-    await t.email.fill('lea@cabinet-martin.fr');
-    await t.password.fill('motdepasse123');
-    await t.confirm.fill('motdepasse123');
-    await t.submit.click();
+      // quand
+      await t.cabinet.fill('  Cabinet Martin  ');
+      await t.name.fill('Léa Martin');
+      await t.email.fill('lea@cabinet-martin.fr');
+      await t.password.fill('motdepasse123');
+      await t.confirm.fill('motdepasse123');
+      await t.submit.click();
 
-    expect(t.submitted).toEqual([
-      { cabinetName: 'Cabinet Martin', displayName: 'Léa Martin', email: 'lea@cabinet-martin.fr', password: 'motdepasse123' },
-    ]);
+      // alors
+      expect(t.submitted).toEqual([
+        { cabinetName: 'Cabinet Martin', displayName: 'Léa Martin', email: 'lea@cabinet-martin.fr', password: 'motdepasse123' },
+      ]);
+    });
+
+    it('doit exiger le nom du cabinet quand le courtier ne saisit que des espaces', async () => {
+      // étant donné
+      const t = await setup();
+
+      // quand
+      await t.cabinet.fill('   ');
+      await t.name.fill('Léa');
+      await t.email.fill('lea@b.fr');
+      await t.password.fill('motdepasse123');
+      await t.confirm.fill('motdepasse123');
+      await t.submit.click();
+
+      // alors
+      expect(t.submitted).toEqual([]);
+      await expect.element(t.root.getByText(TEXT.cabinetNameRequired)).toBeVisible();
+    });
+
+    it('doit signaler chaque champ obligatoire, sans rien émettre, quand le formulaire est envoyé vide', async () => {
+      // étant donné
+      const t = await setup();
+
+      // quand
+      await t.submit.click();
+
+      // alors
+      expect(t.submitted).toEqual([]);
+      for (const message of [TEXT.cabinetNameRequired, TEXT.displayNameRequired, TEXT.emailRequired, TEXT.passwordRequired]) {
+        await expect.element(t.root.getByText(message)).toBeVisible();
+      }
+    });
   });
 
-  it('le nom du cabinet est obligatoire (des espaces ne suffisent pas)', async () => {
-    const t = await setup();
-    await t.cabinet.fill('   ');
-    await t.name.fill('Léa');
-    await t.email.fill('lea@b.fr');
-    await t.password.fill('motdepasse123');
-    await t.confirm.fill('motdepasse123');
-    await t.submit.click();
+  describe('étant donné une inscription pour rejoindre un cabinet par invitation', () => {
+    it('doit créer le compte sans demander ni émettre de nom de cabinet quand le courtier valide', async () => {
+      // étant donné
+      const t = await setup({ withCabinet: false });
+      await expect.element(t.root.getByText(TEXT.subtitleInvitation)).toBeVisible();
+      await expect.element(t.cabinet).not.toBeInTheDocument();
 
-    expect(t.submitted).toEqual([]);
-    await expect.element(t.root.getByText(TEXT.cabinetNameRequired)).toBeVisible();
+      // quand
+      await t.name.fill('Paul');
+      await t.email.fill('paul@b.fr');
+      await t.password.fill('motdepasse123');
+      await t.confirm.fill('motdepasse123');
+      await t.submit.click();
+
+      // alors
+      expect(t.submitted).toEqual([{ displayName: 'Paul', email: 'paul@b.fr', password: 'motdepasse123' }]);
+    });
+
+    it('doit signaler un email invalide, un mot de passe trop court et une confirmation différente', async () => {
+      // étant donné
+      const t = await setup({ withCabinet: false });
+
+      // quand
+      await t.name.fill('Paul');
+      await t.email.fill('pas-un-email');
+      await t.password.fill('court');
+      await t.confirm.fill('autre');
+      await t.submit.click();
+
+      // alors
+      expect(t.submitted).toEqual([]);
+      await expect.element(t.root.getByText(TEXT.emailInvalid)).toBeVisible();
+      await expect.element(t.root.getByText(TEXT.passwordMinLength)).toBeVisible();
+      await expect.element(t.root.getByText(TEXT.confirmMismatch)).toBeVisible();
+    });
   });
 
-  it('rejoindre un cabinet par invitation : pas de nom de cabinet demandé ni envoyé', async () => {
-    const t = await setup({ withCabinet: false });
-    await expect.element(t.root.getByText(TEXT.subtitleInvitation)).toBeVisible();
-    await expect.element(t.cabinet).not.toBeInTheDocument();
-
-    await t.name.fill('Paul');
-    await t.email.fill('paul@b.fr');
-    await t.password.fill('motdepasse123');
-    await t.confirm.fill('motdepasse123');
-    await t.submit.click();
-
-    expect(t.submitted).toEqual([{ displayName: 'Paul', email: 'paul@b.fr', password: 'motdepasse123' }]);
-  });
-
-  it('formulaire vide : signale chaque champ obligatoire, rien ne part', async () => {
-    const t = await setup();
-    await t.submit.click();
-
-    expect(t.submitted).toEqual([]);
-    for (const message of [TEXT.cabinetNameRequired, TEXT.displayNameRequired, TEXT.emailRequired, TEXT.passwordRequired]) {
-      await expect.element(t.root.getByText(message)).toBeVisible();
-    }
-  });
-
-  it('email invalide, mot de passe trop court, confirmation différente', async () => {
-    const t = await setup({ withCabinet: false });
-    await t.name.fill('Paul');
-    await t.email.fill('pas-un-email');
-    await t.password.fill('court');
-    await t.confirm.fill('autre');
-    await t.submit.click();
-
-    expect(t.submitted).toEqual([]);
-    await expect.element(t.root.getByText(TEXT.emailInvalid)).toBeVisible();
-    await expect.element(t.root.getByText(TEXT.passwordMinLength)).toBeVisible();
-    await expect.element(t.root.getByText(TEXT.confirmMismatch)).toBeVisible();
-  });
-
-  it('lien de vérification envoyé : le message remplace une éventuelle erreur', async () => {
+  it('doit remplacer une éventuelle erreur par le message quand le lien de vérification est envoyé', async () => {
+    // étant donné
     const t = await setup({ verificationEmailSent: true, error: 'Erreur précédente' });
+
+    // alors
     await expect.element(t.root.getByRole('status')).toHaveTextContent(TEXT.verificationSent);
     await expect.element(t.root.getByText('Erreur précédente')).not.toBeInTheDocument();
   });
 
-  it("affiche l'erreur et bloque l'envoi pendant le traitement", async () => {
+  it("doit afficher l'erreur", async () => {
+    // étant donné
     const withError = await setup({ error: 'Un compte existe déjà avec cet email.' });
-    await expect.element(withError.root.getByRole('alert')).toHaveTextContent('Un compte existe déjà avec cet email.');
 
-    TestBed.resetTestingModule();
+    // alors
+    await expect.element(withError.root.getByRole('alert')).toHaveTextContent('Un compte existe déjà avec cet email.');
+  });
+
+  it("doit bloquer l'envoi pendant le traitement", async () => {
+    // étant donné
     const pending = await setup({ isPending: true });
+
+    // alors
     await expect.element(pending.root.getByRole('button', { name: 'Traitement en cours' })).toBeDisabled();
   });
 
-  it('propose de se connecter avec un compte existant', async () => {
+  it('doit proposer de se connecter avec un compte existant', async () => {
+    // étant donné
     const t = await setup();
+
+    // alors
     await expect.element(t.root.getByRole('link', { name: TEXT.alreadyAccount })).toHaveAttribute('href', '/connexion');
   });
 });

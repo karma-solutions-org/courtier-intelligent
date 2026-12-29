@@ -22,8 +22,11 @@ const hrefs = (root: Awaited<ReturnType<typeof setup>>, name: string | RegExp) =
     .map(link => link.getAttribute('href'));
 
 describe('LandingPresentationComponent', () => {
-  it('visiteur : connexion, inscription, et les appels à l’action mènent à la connexion', async () => {
+  it('doit proposer au visiteur connexion et inscription, et mener les appels à l’action à la connexion', async () => {
+    // étant donné
     const root = await setup(false);
+
+    // alors
     expect(hrefs(root, /Connexion/)).toEqual(['/connexion']);
     expect(hrefs(root, "S'inscrire")).toEqual(['/inscription']);
     // Appel du haut de page et bandeau du bas (même libellé « Se connecter »).
@@ -31,23 +34,32 @@ describe('LandingPresentationComponent', () => {
     await expect.element(root.getByRole('link', { name: /Mon espace/ })).not.toBeInTheDocument();
   });
 
-  it('utilisateur connecté : « Mon espace » partout, plus de connexion ni d’inscription', async () => {
+  it('doit montrer « Mon espace » partout, sans connexion ni inscription, à un utilisateur connecté', async () => {
+    // étant donné
     const root = await setup(true);
+
+    // alors
     expect(hrefs(root, /Mon espace/)).toEqual(['/espace', '/espace', '/espace']);
     await expect.element(root.getByRole('link', { name: /Connexion/ })).not.toBeInTheDocument();
     await expect.element(root.getByRole('link', { name: "S'inscrire" })).not.toBeInTheDocument();
   });
 
-  it('navigation vers les sections de la page', async () => {
+  it('doit naviguer vers les sections de la page', async () => {
+    // étant donné
     const root = await setup(false);
+
+    // alors
     const nav = root.getByRole('navigation', { name: 'Navigation principale' });
     expect(nav.getByRole('link').elements().map(link => link.getAttribute('href'))).toEqual(
       LANDING_PAGE_STRUCTURE.nav.map(item => `/#${item.fragment}`),
     );
   });
 
-  it('les sections de présentation sont toutes là', async () => {
+  it('doit afficher toutes les sections de présentation', async () => {
+    // étant donné
     const root = await setup(false);
+
+    // alors
     await expect.element(root.getByRole('heading', { level: 1, name: /Sans ressaisir\.$/ })).toBeVisible();
     for (const title of [
       LANDING_PAGE_STRUCTURE.steps.title,

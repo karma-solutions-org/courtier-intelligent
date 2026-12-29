@@ -60,6 +60,12 @@ export const DOSSIERS_STRUCTURE = {
     documentsTitle: 'Commencez par les documents',
     clientPiecesReading: 'Lecture des pièces du client (carte grise, permis…)…',
     clientPiecesApplied: 'champ(s) rempli(s) depuis les pièces du client : vérifiez-les.',
+    /** Valeurs lues mais incertaines (pipe i18nPlural, `#` = nombre). */
+    toConfirmCount: {
+      '=1': '1 valeur lue dans les documents est à confirmer.',
+      other: '# valeurs lues dans les documents sont à confirmer.',
+    } as Record<string, string>,
+    checkValues: 'Vérifier',
     documentsHint:
       "Importez la carte grise, le permis, la CIN ou le relevé d'information : les informations lues pré-remplissent le questionnaire, vous n'aurez plus qu'à compléter ce qui manque.",
     toQuestionnaire: 'Continuer vers le questionnaire',

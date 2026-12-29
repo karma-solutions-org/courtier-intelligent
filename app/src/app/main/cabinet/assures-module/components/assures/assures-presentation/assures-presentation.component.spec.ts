@@ -34,14 +34,20 @@ async function setup(inputs: Record<string, unknown> = {}) {
 }
 
 describe('AssuresPresentationComponent', () => {
-  it('en-tête : total (avec « + » s’il en reste à charger) et lien de création', async () => {
+  it('doit afficher en en-tête le total (avec « + » s’il en reste à charger) et le lien de création', async () => {
+    // étant donné
     const { root } = await setup({ assures: [LEA], total: 1, hasMore: true });
+
+    // alors
     await expect.element(root.getByRole('heading', { level: 1 })).toHaveTextContent('Devis (1+)');
     await expect.element(root.getByRole('link', { name: /Nouveau devis/ })).toHaveAttribute('href', '/espace/clients/nouveau');
   });
 
-  it('une ligne par devis : nom affiché (raison sociale pour un pro), type, produit, téléphone, ville', async () => {
+  it('doit afficher une ligne par devis : nom affiché (raison sociale pour un pro), type, produit, téléphone, ville', async () => {
+    // étant donné
     const { root } = await setup({ assures: [LEA, ACME], total: 2, productsByAssure: new Map([['a1', ['Auto', 'Habitation']]]) });
+
+    // alors
     await expect.element(root.getByRole('columnheader', { name: 'Produit' })).toBeVisible();
     await expect.element(root.getByRole('columnheader', { name: 'SIRET' })).not.toBeInTheDocument();
     await expect.element(root.getByRole('link', { name: 'Léa Martin' })).toHaveAttribute('href', '/espace/clients/a1');
@@ -56,51 +62,82 @@ describe('AssuresPresentationComponent', () => {
     await expect.element(root.getByText('Lyon')).toBeVisible();
   });
 
-  it('chargement, portefeuille vide, ou aucun résultat pour ces filtres', async () => {
+  it('doit signaler le chargement en cours', async () => {
+    // étant donné
     const loading = await setup({ loaded: false });
+
+    // alors
     await expect.element(loading.root.getByText('Chargement des devis…')).toBeVisible();
     await expect.element(loading.root.getByRole('heading', { level: 1 })).toHaveTextContent('Devis');
+  });
 
-    TestBed.resetTestingModule();
+  it('doit signaler un portefeuille vide', async () => {
+    // étant donné
     const empty = await setup();
-    await expect.element(empty.root.getByText(/Aucun devis pour le moment/)).toBeVisible();
 
-    TestBed.resetTestingModule();
+    // alors
+    await expect.element(empty.root.getByText(/Aucun devis pour le moment/)).toBeVisible();
+  });
+
+  it('doit signaler qu’aucun devis ne correspond aux filtres', async () => {
+    // étant donné
     const filtered = await setup({ hasFilters: true });
+
+    // alors
     await expect.element(filtered.root.getByText('Aucun devis ne correspond à votre recherche.')).toBeVisible();
   });
 
   describe('filtres', () => {
-    it('recherche, type et tri sont transmis', async () => {
+    it('doit transmettre la recherche, le type et le tri', async () => {
+      // étant donné
       const { root, events } = await setup();
+
+      // quand
       await root.getByRole('searchbox', { name: 'Rechercher un devis' }).fill('martin');
       await root.getByRole('combobox', { name: 'Type' }).selectOptions('pro');
       await root.getByRole('combobox', { name: 'Trier par' }).selectOptions('recent');
+
+      // alors
       expect(events.at(-3)).toEqual(['query', 'martin']);
       expect(events.at(-2)).toEqual(['filters', { type: 'pro' }]);
       expect(events.at(-1)).toEqual(['filters', { sort: 'recent' }]);
     });
 
-    it('reprend les filtres en cours', async () => {
+    it('doit reprendre les filtres en cours', async () => {
+      // étant donné
       const { root } = await setup({ query: 'lea', filters: { type: 'particulier', sort: 'recent' } });
+
+      // alors
       await expect.element(root.getByRole('searchbox')).toHaveValue('lea');
       await expect.element(root.getByRole('combobox', { name: 'Type' })).toHaveValue('particulier');
       await expect.element(root.getByRole('combobox', { name: 'Trier par' })).toHaveValue('recent');
     });
 
-    it('« Effacer les filtres » seulement quand un filtre est actif', async () => {
+    it('doit ne pas proposer « Effacer les filtres » quand aucun filtre n’est actif', async () => {
+      // étant donné
       const none = await setup();
-      await expect.element(none.root.getByRole('button', { name: /Effacer les filtres/ })).not.toBeInTheDocument();
 
-      TestBed.resetTestingModule();
+      // alors
+      await expect.element(none.root.getByRole('button', { name: /Effacer les filtres/ })).not.toBeInTheDocument();
+    });
+
+    it('doit effacer les filtres quand un filtre est actif et que le courtier clique « Effacer les filtres »', async () => {
+      // étant donné
       const some = await setup({ hasFilters: true });
+
+      // quand
       await some.root.getByRole('button', { name: /Effacer les filtres/ }).click();
+
+      // alors
       expect(some.events).toEqual([['cleared']]);
     });
   });
 
-  it("d'autres clients à charger : l'indique en bas de liste", async () => {
+  it("doit l'indiquer en bas de liste quand d'autres clients restent à charger", async () => {
+    // étant donné
     const { root } = await setup({ assures: [LEA], hasMore: true });
+
+    // alors
     await expect.element(root.getByText('Chargement de la suite…')).toBeInTheDocument();
   });
 });

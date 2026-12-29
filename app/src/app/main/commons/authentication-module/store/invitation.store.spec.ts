@@ -8,12 +8,15 @@ import { InvitationService } from '../services/invitation.service';
 import { InvitationStore } from './invitation.store';
 
 describe('InvitationService', () => {
-  it("transmet l'invitation à accepter à la function de l'équipe", async () => {
+  it("doit transmettre l'invitation à accepter à la function de l'équipe", async () => {
+    // étant donné
     const backend = new FakeBackendProvider().givenResponse('equipe-accepterInvitation', { cabinetId: 'c1', role: 'courtier' });
     TestBed.configureTestingModule({ providers: [{ provide: BackendProvider, useValue: backend }] });
 
+    // quand
     const result = await firstValueFrom(TestBed.inject(InvitationService).accept('c1', 'i1'));
 
+    // alors
     expect(result).toEqual({ cabinetId: 'c1', role: 'courtier' });
     expect(backend.calls).toEqual([{ name: 'equipe-accepterInvitation', data: { cabinetId: 'c1', invitationId: 'i1' } }]);
   });
@@ -40,38 +43,52 @@ describe('InvitationStore', () => {
     store = TestBed.inject(InvitationStore);
   });
 
-  it("accepte l'invitation, recharge le token (nouveau cabinet et rôle) puis ouvre l'espace", () => {
+  it("doit accepter l'invitation, recharger le token (nouveau cabinet et rôle) puis ouvrir l'espace", () => {
+    // quand
     store.accept({ cabinetId: 'c1', invitationId: 'i1' });
 
+    // alors
     expect(accept).toHaveBeenCalledExactlyOnceWith('c1', 'i1');
     expect(refreshToken).toHaveBeenCalledOnce();
     expect(navigateByUrl).toHaveBeenCalledExactlyOnceWith('/espace');
   });
 
-  it('ignore un second clic pendant l’acceptation', () => {
+  it('doit ignorer un second clic pendant l’acceptation', () => {
+    // étant donné
     accept.mockReturnValueOnce(new Subject());
     store.accept({ cabinetId: 'c1', invitationId: 'i1' });
+
+    // quand
     store.accept({ cabinetId: 'c1', invitationId: 'i1' });
 
+    // alors
     expect(accept).toHaveBeenCalledOnce();
     expect(store.isPending()).toBe(true);
   });
 
-  it("invitation adressée à un autre email : propose de changer de compte", () => {
+  it("doit proposer de changer de compte quand l'invitation est adressée à un autre email", () => {
+    // étant donné
     accept.mockReturnValueOnce(
       throwError(() => ({ code: 'functions/permission-denied', message: 'Mauvais compte.', details: { reason: 'wrong_email' } })),
     );
+
+    // quand
     store.accept({ cabinetId: 'c1', invitationId: 'i1' });
 
+    // alors
     expect(store.wrongAccount()).toBe(true);
     expect(store.error()).toContain("une autre adresse email");
     expect(navigateByUrl).not.toHaveBeenCalled();
   });
 
-  it('autre refus : message du serveur, sans proposer de changer de compte', () => {
+  it('doit afficher le message du serveur, sans proposer de changer de compte, quand l’invitation est refusée pour une autre raison', () => {
+    // étant donné
     accept.mockReturnValueOnce(throwError(() => ({ code: 'functions/not-found', message: 'Invitation expirée.' })));
+
+    // quand
     store.accept({ cabinetId: 'c1', invitationId: 'i1' });
 
+    // alors
     expect(store.wrongAccount()).toBe(false);
     expect(store.error()).toBe('Invitation expirée.');
   });

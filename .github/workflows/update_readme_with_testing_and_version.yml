@@ -18,6 +18,10 @@ jobs:
     permissions:
       contents: read
       packages: read
+    # The Angular app lives in app/; the README it updates is at the root.
+    defaults:
+      run:
+        working-directory: app
 
     steps:
       - name: Checkout repository
@@ -28,14 +32,17 @@ jobs:
       - name: Set up project
         uses: ./.github/actions/setup
         with:
+          working-directory: app
           registry-url: 'https://npm.pkg.github.com'
 
       - name: Set up Playwright
         uses: ./.github/actions/playwright
+        with:
+          working-directory: app
 
       - name: Testing and Code Coverage Badges
         run: |
-          npm run test -- --coverage
+          npm run test:coverage
           git pull origin main
           npm run make-test-coverage-badges
 
@@ -52,9 +59,9 @@ jobs:
           }
           PACKAGE_VERSION=$(node -e "console.log(require('./package.json').version)")
           prefix_badge_url="[![NPM VERSION Badge](https://img.shields.io/badge/npm%20version-"
-          suffix_badge_url="-red)](https://github.com/karma-solutions-org/aibs-partenaire-web-and-desktop/blob/main/package.json)"
+          suffix_badge_url="-red)](https://github.com/karma-solutions-org/courtier-intelligent/blob/main/app/package.json)"
           new_badge_url=$prefix_badge_url$PACKAGE_VERSION$suffix_badge_url
-          file="README.md"
+          file="../README.md"
           # Perform replacement
           sed -i "s#$(escape_string "$prefix_badge_url").*#$(escape_string "$new_badge_url")#" "$file"
 

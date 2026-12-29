@@ -25,8 +25,11 @@ async function setup() {
 }
 
 describe('CatalogPanelPresentationComponent', () => {
-  it("le catalogue est en lecture seule : ni ajout, ni modification, ni retrait d'assureur ou de produit", async () => {
+  it("doit présenter le catalogue en lecture seule : ni ajout, ni modification, ni retrait d'assureur ou de produit", async () => {
+    // étant donné
     const { element } = await setup();
+
+    // alors
     expect(element.querySelector('form')).toBeNull();
     expect(element.querySelector('[aria-label^="Modifier"]')).toBeNull();
     expect(element.querySelector('[aria-label^="Retirer"]')).toBeNull();
@@ -34,8 +37,11 @@ describe('CatalogPanelPresentationComponent', () => {
     expect(element.textContent).not.toContain('Nouveau produit');
   });
 
-  it("chaque assureur affiche son logo (ou son initiale) et un lien vers son extranet", async () => {
+  it("doit afficher pour chaque assureur son logo (ou son initiale) et un lien vers son extranet", async () => {
+    // étant donné
     const { element } = await setup();
+
+    // alors
     expect(element.querySelector<HTMLImageElement>('img.logo')?.getAttribute('src')).toBe('insurers/allianz.webp');
     expect(element.querySelector('.initial')?.textContent?.trim()).toBe('L');
     const link = element.querySelector<HTMLAnchorElement>('[aria-label="Ouvrir l\'extranet de Allianz"]');
@@ -43,7 +49,8 @@ describe('CatalogPanelPresentationComponent', () => {
     expect(link?.rel).toBe('noopener noreferrer');
   });
 
-  it("n'enregistre que les choix encore au catalogue (un assureur ou produit retiré est oublié)", async () => {
+  it("doit n'enregistrer que les choix encore au catalogue (un assureur ou produit retiré est oublié)", async () => {
+    // étant donné
     const { fixture } = await setup();
     fixture.componentRef.setInput('enabledInsurers', ['allianz', 'assureur-a']);
     fixture.componentRef.setInput('enabledProducts', ['auto', 'habitation']);
@@ -51,12 +58,15 @@ describe('CatalogPanelPresentationComponent', () => {
 
     const sent: CatalogChoicesModel[] = [];
     fixture.componentInstance.saved.subscribe(choices => sent.push(choices));
+
+    // quand
     (fixture.componentInstance as unknown as { save(): void }).save();
 
+    // alors
     expect(sent).toEqual([{ enabledInsurers: ['allianz'], enabledProducts: ['auto'], autoSubmitInsurers: [] }]);
   });
 
-  describe('clic final automatique', () => {
+  describe('étant donné un assureur dont le catalogue autorise le clic final automatique', () => {
     const DEMO: Insurer = { ...ALLIANZ, id: 'demo', name: 'Démo', logo: null, autoSubmitAllowed: true };
 
     async function withDemo(enabled: string[], autoSubmit: string[] = []) {
@@ -71,30 +81,39 @@ describe('CatalogPanelPresentationComponent', () => {
       return { fixture, element, sent, save };
     }
 
-    it("proposé seulement pour un assureur actif dont le catalogue l'autorise (CGU)", async () => {
+    it("doit proposer le clic final automatique seulement pour cet assureur quand il est actif (CGU)", async () => {
+      // étant donné
       const { element } = await withDemo(['allianz', 'demo']);
 
+      // alors
       const toggles = element.querySelectorAll('mat-slide-toggle');
       expect(toggles).toHaveLength(1);
       expect(toggles[0].closest('.row')?.textContent).toContain('Démo');
       expect(element.textContent).toContain('conditions d\'utilisation');
     });
 
-    it("un assureur inactif n'a pas d'interrupteur, et son réglage n'est pas réenregistré", async () => {
+    it("doit ne pas afficher d'interrupteur quand il est inactif, et ne pas réenregistrer son réglage quand l'admin enregistre", async () => {
+      // étant donné
       const { element, sent, save } = await withDemo(['allianz'], ['demo']);
-
       expect(element.querySelector('mat-slide-toggle')).toBeNull();
+
+      // quand
       save();
+
+      // alors
       expect(sent[0].autoSubmitInsurers).toEqual([]);
     });
 
-    it("enregistre le choix de l'admin", async () => {
+    it("doit enregistrer le choix de l'admin quand il active l'interrupteur", async () => {
+      // étant donné
       const { fixture, element, sent, save } = await withDemo(['allianz', 'demo']);
 
+      // quand
       element.querySelector<HTMLButtonElement>('mat-slide-toggle button')!.click();
       await fixture.whenStable();
       save();
 
+      // alors
       expect(sent).toEqual([{ enabledInsurers: ['allianz', 'demo'], enabledProducts: [], autoSubmitInsurers: ['demo'] }]);
     });
   });

@@ -69,11 +69,15 @@ describe('FormRunner : capture du tarif', () => {
     document.body.innerHTML = '';
   });
 
-  it('page de résultat ouverte après la soumission : lit le tarif sans rien remplir ni rien écrire, et le propose au courtier', async () => {
+  it('doit lire le tarif d’une page de résultat ouverte après la soumission, sans rien remplir ni rien écrire, et le proposer au courtier', async () => {
+    // étant donné
     document.body.innerHTML = RESULT_TABLE;
     create();
+
+    // quand
     await runner.start();
 
+    // alors
     expect(lastState()).toMatchObject({ phase: 'capture_review', insurerId: 'assureur-a', dossierId: 'dossier-1', capture: { source: 'dom' } });
     expect(lastState().capture?.offer).toMatchObject({ premiumAnnual: 642.3, premiumMonthly: 53.53, quoteNumber: 'DEV-2026-0042' });
     // Rien n'est enregistré avant la confirmation du courtier, et aucun bouton n'est cliqué.
@@ -83,20 +87,25 @@ describe('FormRunner : capture du tarif', () => {
     expect(issues).toEqual([]);
   });
 
-  it('le courtier soumet et l’extranet affiche le tarif sans recharger la page : la capture prend le relais du remplissage', async () => {
+  it('doit passer du remplissage à la capture quand le courtier soumet et que l’extranet affiche le tarif sans recharger la page', async () => {
+    // étant donné
     const extranet = mountAssureurA(document);
     create();
     await runner.start();
     expect(reports[0]).toEqual({ status: 'analyzing' });
 
+    // quand
     // Le courtier clique lui-même : la page de résultat remplace le formulaire.
     document.getElementById('wizard')!.outerHTML = RESULT_TABLE;
     await until(() => lastState().phase === 'capture_review');
+
+    // alors
     expect(lastState().capture?.offer?.premiumAnnual).toBe(642.3);
     expect(extranet.step).toBe(1);
   });
 
-  it('montants sans libellé clair : l’IA complète, sans recevoir aucune donnée du client', async () => {
+  it('doit faire compléter par l’IA les montants sans libellé clair, sans lui envoyer aucune donnée du client', async () => {
+    // étant donné
     ask.mockResolvedValue(
       JSON.stringify({
         isResultPage: true,
@@ -110,31 +119,42 @@ describe('FormRunner : capture du tarif', () => {
     );
     document.body.innerHTML = RESULT_FREE_TEXT;
     create();
+
+    // quand
     await runner.start();
 
+    // alors
     const sent = JSON.stringify(ask.mock.calls[0][0]);
     for (const secret of ['Dupont', 'Jean', 'jean@example.fr', '06 12 34 56 78', 'AB123CD']) expect(sent).not.toContain(secret);
     expect(lastState()).toMatchObject({ phase: 'capture_review', aiUsed: true, capture: { source: 'ai', offer: { premiumAnnual: 712, premiumMonthly: 61.2 } } });
   });
 
-  it('aucun tarif lisible : échec affiché et signalé par un code, sans donnée client', async () => {
+  it('doit afficher l’échec et le signaler par un code, sans donnée client, quand aucun tarif n’est lisible', async () => {
+    // étant donné
     ask.mockRejectedValue(new Error('IA indisponible'));
     document.body.innerHTML = RESULT_EMPTY;
     create();
+
+    // quand
     await runner.start();
 
+    // alors
     expect(lastState()).toMatchObject({ phase: 'capture_failed', capture: { offer: null } });
     expect(lastState().message).toContain('Aucun tarif');
     expect(issues).toEqual([['extract', 'ai_unavailable']]);
   });
 
-  it('« Lire le tarif de cette page » : lecture à la demande quand la détection n’a rien reconnu', async () => {
+  it('doit lire le tarif à la demande (« Lire le tarif de cette page ») quand la détection n’a rien reconnu', async () => {
+    // étant donné
     document.body.innerHTML = '<h1>Espace courtier</h1><p>Montant TTC à régler : 590 € par an</p>';
     create();
     await runner.start();
     expect(states.some(s => s.phase === 'capture_review')).toBe(false);
 
+    // quand
     await runner.captureNow();
+
+    // alors
     expect(lastState()).toMatchObject({ phase: 'capture_review', capture: { offer: { premiumAnnual: 590 } } });
   });
 });

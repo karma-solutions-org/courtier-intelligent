@@ -29,55 +29,72 @@ describe('TrashService', () => {
   });
 
   describe('lectures', () => {
-    it('lit les clients supprimés, du plus récent au plus ancien, et signale qu’il en reste', async () => {
+    it('doit lire les clients supprimés, du plus récent au plus ancien, et signaler qu’il en reste', async () => {
+      // étant donné
       database.givenDocuments(ASSURES, [{ id: 'a1', ...DELETED }, { id: 'a2' }]);
 
+      // quand
       const page = await firstValueFrom(service.watchDeletedAssures('c1', 2));
 
+      // alors
       expect(database.calls[0]).toEqual({ method: 'watchCollection', path: ASSURES, query: BY_DELETION });
       expect(page.items.map((a) => a.id)).toEqual(['a1']);
       expect(page.hasMore).toBe(true);
     });
 
-    it('lit les dossiers supprimés ; une tranche incomplète signale la fin', async () => {
+    it('doit lire les dossiers supprimés et signaler la fin quand la tranche est incomplète', async () => {
+      // étant donné
       database.givenDocuments(DOSSIERS, [{ id: 'd1', ...DELETED }]);
 
+      // quand
       const page = await firstValueFrom(service.watchDeletedDossiers('c1', 2));
 
+      // alors
       expect(database.calls[0]).toEqual({ method: 'watchCollection', path: DOSSIERS, query: BY_DELETION });
       expect(page).toEqual({ items: [{ id: 'd1', ...DELETED }], hasMore: false });
     });
 
-    it('rend les dossiers trouvés encore dans la corbeille, dans l’ordre demandé', async () => {
+    it('doit rendre les dossiers trouvés encore dans la corbeille, dans l’ordre demandé', async () => {
+      // étant donné
       database.givenDocuments(DOSSIERS, [{ id: 'd1', ...DELETED }, { id: 'd2' }, { id: 'd3', ...DELETED }]);
 
+      // quand
       const dossiers = await firstValueFrom(service.watchDeletedDossiersByIds('c1', ['d3', 'd2', 'd1']));
 
+      // alors
       expect(dossiers.map((d) => d.id)).toEqual(['d3', 'd1']);
     });
 
-    it('rend les clients des dossiers, actifs ou supprimés', async () => {
+    it('doit rendre les clients des dossiers, actifs ou supprimés', async () => {
+      // étant donné
       database.givenDocuments(ASSURES, [{ id: 'a1' }, { id: 'a2', ...DELETED }]);
 
+      // quand
       const assures = await firstValueFrom(service.watchAssuresByIds('c1', ['a1', 'a2']));
 
+      // alors
       expect(assures.map((a) => a.id)).toEqual(['a1', 'a2']);
     });
   });
 
-  it('cherche dans la corbeille sans envoyer les paramètres vides', async () => {
+  it('doit chercher dans la corbeille sans envoyer les paramètres vides', async () => {
+    // étant donné
     backend.givenResponse('recherche-corbeille', { items: [{ kind: 'client', id: 'a1' }] });
 
+    // quand
     const items = await firstValueFrom(service.search({ q: '', kind: 'client', from: undefined, size: 20 }));
 
+    // alors
     expect(items).toEqual([{ kind: 'client', id: 'a1' }]);
     expect(backend.calls[0]).toEqual({ name: 'recherche-corbeille', data: { kind: 'client', size: 20 } });
   });
 
-  it('restaure et supprime définitivement via les functions de la corbeille', async () => {
+  it('doit restaurer et supprimer définitivement via les functions de la corbeille', async () => {
+    // quand
     await firstValueFrom(service.restore('assure', 'a1'));
     await firstValueFrom(service.deleteForever('dossier', 'd1'));
 
+    // alors
     expect(backend.calls).toEqual([
       { name: 'corbeille-restaurer', data: { kind: 'assure', id: 'a1' } },
       { name: 'corbeille-supprimerDefinitivement', data: { kind: 'dossier', id: 'd1' } },

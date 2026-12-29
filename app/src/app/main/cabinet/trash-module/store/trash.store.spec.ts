@@ -62,7 +62,8 @@ describe('TrashStore', () => {
   afterEach(() => vi.useRealTimers());
 
   describe('lecture', () => {
-    it('affiche les clients et les dossiers supprimés ; un dossier est nommé par son client', () => {
+    it('doit afficher les clients et les dossiers supprimés, chaque dossier nommé par son client', () => {
+      // alors
       expect(service.watchDeletedAssures).toHaveBeenCalledWith('c1', TRASH_PAGE_SIZE);
       expect(service.watchDeletedDossiers).toHaveBeenCalledWith('c1', TRASH_PAGE_SIZE);
       expect(rows('assure')).toEqual(['a1']);
@@ -71,8 +72,11 @@ describe('TrashStore', () => {
       expect(store.hasFilters()).toBe(false);
     });
 
-    it('une lecture refusée affiche un bandeau et un groupe vide', () => {
+    it('doit afficher un bandeau et un groupe vide quand la lecture est refusée', () => {
+      // étant donné
       service.watchDeletedAssures.mockReturnValue(throwError(() => ({ code: 'permission-denied', message: 'x' })));
+
+      // quand
       TestBed.resetTestingModule();
       TestBed.configureTestingModule({
         providers: [TrashStore, { provide: TrashService, useValue: service }, { provide: AuthStore, useValue: { cabinetId: signal('c1') } }],
@@ -80,42 +84,57 @@ describe('TrashStore', () => {
       store = TestBed.inject(TrashStore);
       TestBed.tick();
 
+      // alors
       expect(store.loadError()).toMatch(/^Impossible de charger la corbeille : .*droits/);
       expect(rows('assure')).toEqual([]);
     });
 
-    it('demande une tranche de plus en fin de défilement, une seule fois tant qu’elle n’est pas arrivée', () => {
+    it('doit demander une tranche de plus en fin de défilement, une seule fois tant qu’elle n’est pas arrivée', () => {
+      // étant donné
       const next$ = new Subject<{ items: Assure[]; hasMore: boolean }>();
       service.watchDeletedAssures.mockReturnValue(next$);
+
+      // quand
       store.loadMore('assure');
       store.loadMore('assure');
       TestBed.tick();
 
+      // alors
       expect(service.watchDeletedAssures).toHaveBeenLastCalledWith('c1', 2 * TRASH_PAGE_SIZE);
       expect(service.watchDeletedAssures).toHaveBeenCalledTimes(2);
       expect(group('assure').loadingMore).toBe(true);
 
+      // quand
       next$.next({ items: [assure('a1', 'Dupont'), assure('a3', 'Martin')], hasMore: false });
+
+      // alors
       expect(group('assure').loadingMore).toBe(false);
       expect(rows('assure')).toEqual(['a1', 'a3']);
     });
 
-    it('ne demande rien quand le groupe est complet', () => {
+    it('doit ne rien demander quand le groupe est complet', () => {
+      // quand
       store.loadMore('dossier');
       TestBed.tick();
 
+      // alors
       expect(service.watchDeletedDossiers).toHaveBeenCalledOnce();
     });
   });
 
   describe('recherche', () => {
-    it('cherche clients et dossiers dans toute la corbeille après la frappe', async () => {
+    it('doit chercher clients et dossiers dans toute la corbeille après la frappe', async () => {
+      // quand
       store.setQuery('dupont');
       TestBed.tick();
+
+      // alors
       expect(group('assure').loading).toBe(true);
 
+      // quand
       await searchDelay();
 
+      // alors
       expect(service.search).toHaveBeenCalledWith({ q: 'dupont', kind: 'client', from: undefined, size: TRASH_PAGE_SIZE });
       expect(service.search).toHaveBeenCalledWith({ q: 'dupont', kind: 'dossier', from: undefined, size: TRASH_PAGE_SIZE });
       expect(rows('assure')).toEqual(['a9']);
@@ -124,32 +143,41 @@ describe('TrashStore', () => {
       expect(store.hasFilters()).toBe(true);
     });
 
-    it('un type choisi ne cherche que ce type et n’affiche que son groupe', async () => {
+    it('doit ne chercher que le type choisi et n’afficher que son groupe', async () => {
+      // quand
       store.setKind('dossier');
       await searchDelay();
 
+      // alors
       expect(service.search).toHaveBeenCalledOnce();
       expect(store.visibleGroups().map((g) => g.kind)).toEqual(['dossier']);
     });
 
-    it('une période limite la recherche aux suppressions récentes', async () => {
+    it('doit limiter la recherche aux suppressions récentes quand une période est choisie', async () => {
+      // quand
       store.setPeriod(7);
       await searchDelay();
 
+      // alors
       expect(service.search.mock.calls[0][0].from).toEqual(expect.any(Number));
     });
 
-    it('service indisponible : filtre localement les tranches chargées et le signale', async () => {
+    it('doit filtrer localement les tranches chargées et le signaler quand le service est indisponible', async () => {
+      // étant donné
       service.search.mockReturnValue(throwError(() => new Error('down')));
+
+      // quand
       store.setQuery('dupont');
       await searchDelay();
 
+      // alors
       expect(store.searchUnavailable()).toBe(true);
       expect(rows('assure')).toEqual(['a1']);
       expect(rows('dossier')).toEqual([]);
     });
 
-    it('demande plus de résultats en fin de défilement quand la page de recherche est pleine', async () => {
+    it('doit demander plus de résultats en fin de défilement quand la page de recherche est pleine', async () => {
+      // étant donné
       service.search.mockImplementation(({ kind, size }: { kind: string; size: number }) =>
         of(Array.from({ length: kind === 'client' ? size : 1 }, (_, i) => ({ kind, id: `${kind}-${i}` }))),
       );
@@ -157,70 +185,95 @@ describe('TrashStore', () => {
       await searchDelay();
       service.search.mockClear();
 
+      // quand
       store.loadMore('assure');
       store.loadMore('assure');
       await searchDelay();
 
+      // alors
       expect(service.search).toHaveBeenCalledWith(expect.objectContaining({ kind: 'client', size: 2 * TRASH_PAGE_SIZE }));
       expect(group('assure').loadingMore).toBe(false);
 
+      // quand
       // Les dossiers trouvés tiennent sur une page : rien de plus à demander.
       service.search.mockClear();
       store.loadMore('dossier');
       await searchDelay();
+
+      // alors
       expect(service.search).not.toHaveBeenCalled();
     });
 
-    it('effacer les filtres revient aux tranches Firestore', async () => {
+    it('doit revenir aux tranches Firestore quand les filtres sont effacés', async () => {
+      // étant donné
       store.setQuery('dupont');
       await searchDelay();
+
+      // quand
       store.clearFilters();
       await searchDelay();
 
+      // alors
       expect(store.hasFilters()).toBe(false);
       expect(rows('assure')).toEqual(['a1']);
     });
   });
 
   describe('actions', () => {
-    it('restaure un client, puis referme la confirmation et confirme', () => {
+    it('doit restaurer un client, puis refermer la confirmation et confirmer', () => {
+      // étant donné
       store.setConfirming('a1');
+
+      // quand
       store.restore(row('assure', 'a1'));
 
+      // alors
       expect(service.restore).toHaveBeenCalledExactlyOnceWith('assure', 'a1');
       expect(store.notice()?.text).toBe('Client restauré.');
       expect(store.confirming()).toBeNull();
       expect(store.busy()).toBe(false);
     });
 
-    it('restaure un dossier', () => {
+    it('doit restaurer un dossier', () => {
+      // quand
       store.restore(row('dossier', 'd1'));
 
+      // alors
       expect(store.notice()?.text).toBe('Dossier restauré.');
     });
 
-    it('supprime définitivement', () => {
+    it('doit supprimer définitivement', () => {
+      // quand
       store.deleteForever(row('dossier', 'd1'));
 
+      // alors
       expect(service.deleteForever).toHaveBeenCalledExactlyOnceWith('dossier', 'd1');
       expect(store.notice()?.text).toBe('Supprimé définitivement.');
     });
 
-    it('affiche le refus du serveur', () => {
+    it('doit afficher le refus du serveur', () => {
+      // étant donné
       service.deleteForever.mockReturnValueOnce(throwError(() => ({ code: 'functions/failed-precondition', message: 'Dossier protégé.' })));
       store.setConfirming('d1');
+
+      // quand
       store.deleteForever(row('dossier', 'd1'));
 
+      // alors
       expect(store.notice()?.text).toBe('Dossier protégé.');
       expect(store.confirming()).toBeNull();
       expect(store.busy()).toBe(false);
     });
 
-    it('ignore une seconde action pendant la première', () => {
+    it('doit ignorer une seconde action pendant la première', () => {
+      // étant donné
       service.restore.mockReturnValueOnce(new Subject());
+
+      // quand
       store.restore(row('assure', 'a1'));
       store.deleteForever(row('assure', 'a1'));
 
+      // alors
       expect(store.busy()).toBe(true);
       expect(service.deleteForever).toHaveBeenCalledOnce(); // l'Observable est créé, mais jamais souscrit
       expect(store.notice()).toBeNull();

@@ -89,153 +89,217 @@ describe('NewAssureContainerComponent', () => {
     return { fixture, form, read, importer };
   }
 
-  it('repart d’un état propre ; le formulaire est en création', async () => {
+  it('doit repartir d’un état propre, le formulaire en création', async () => {
+    // quand
     const { form } = await setup();
+
+    // alors
     expect(store.resetStatus).toHaveBeenCalled();
     expect(form.mode()).toBe('create');
     expect(form.prefill()).toBeNull();
   });
 
   describe('produit du devis', () => {
-    it('propose les produits, celui retenu coché ; le courtier peut en choisir un autre', async () => {
+    it('doit proposer les produits, celui retenu coché, et laisser le courtier en choisir un autre', async () => {
+      // étant donné
       await setup();
+
+      // alors
       await expect.element(page.getByRole('heading', { name: 'Nouveau devis' })).toBeVisible();
       await expect.element(page.getByRole('radio', { name: 'Auto' })).toBeChecked();
 
+      // quand
       await page.getByRole('radio', { name: 'Habitation' }).click();
 
+      // alors
       expect(devis.chooseProduct).toHaveBeenCalledWith('mrh');
     });
 
-    it('sans produit, le devis n’est pas créé et le choix est demandé', async () => {
+    it('doit ne pas créer le devis et doit demander le choix quand aucun produit n’est retenu', async () => {
+      // étant donné
       const { fixture, form } = await setup();
       devis.productId.set(null);
+
+      // quand
       form.submitted.emit(FORM);
       await fixture.whenStable();
 
+      // alors
       expect(store.create).not.toHaveBeenCalled();
       await expect.element(page.getByRole('alert')).toHaveTextContent('Choisissez le produit du devis.');
     });
 
-    it('aucun produit disponible : le courtier est prévenu', async () => {
+    it('doit prévenir le courtier quand aucun produit n’est disponible', async () => {
+      // étant donné
       const { fixture } = await setup();
+
+      // quand
       devis.availableProducts.set([]);
       await fixture.whenStable();
 
+      // alors
       await expect.element(page.getByText(/Aucun produit n'est disponible/)).toBeVisible();
     });
   });
 
-  it('créer, contrôler les doublons, annuler (retour à la liste)', async () => {
+  it('doit créer, contrôler les doublons et revenir à la liste quand le courtier annule', async () => {
+    // étant donné
     const { form } = await setup();
+
+    // quand
     form.submitted.emit(FORM);
     form.candidateChanged.emit({ email: 'lea@b.fr' } as never);
     form.cancelled.emit();
+
+    // alors
     expect(store.create).toHaveBeenCalledWith(FORM);
     expect(store.checkDuplicates).toHaveBeenCalledWith({ candidate: { email: 'lea@b.fr' } });
     expect(navigateByUrl).toHaveBeenCalledWith('/espace/clients');
   });
 
-  describe('pièces déposées mais pas importées', () => {
-    it('« Créer le devis » attend la reconnaissance, importe les pièces, puis crée le client', async () => {
+  describe('étant donné des pièces déposées mais pas importées', () => {
+    it('doit attendre la reconnaissance, importer les pièces, puis créer le client quand le courtier clique « Créer le devis »', async () => {
+      // étant donné
       const { fixture, form, importer } = await setup();
       importer.recognizing.set(true);
+
+      // quand
       form.submitted.emit(FORM);
       await fixture.whenStable();
+
+      // alors
       expect(store.create).not.toHaveBeenCalled();
       expect(form.isPending()).toBe(true);
       await expect.element(page.getByRole('status')).toHaveTextContent('Lecture des pièces avant la création du devis…');
 
+      // quand
       importer.recognizing.set(false);
       importer.pending.set(true);
       await fixture.whenStable();
+
+      // alors
       expect(importer.importPending).toHaveBeenCalledOnce();
       expect(store.create).not.toHaveBeenCalled();
 
+      // quand
       importer.busy.set(true);
       await fixture.whenStable();
       importer.pending.set(false);
       importer.busy.set(false);
       await fixture.whenStable();
+
+      // alors
       expect(store.create).toHaveBeenCalledExactlyOnceWith(FORM);
       expect(importer.importPending).toHaveBeenCalledOnce();
     });
 
-    it('une lecture en échec : rien n’est créé, le courtier est prévenu', async () => {
+    it('doit ne rien créer et doit prévenir le courtier quand une lecture échoue', async () => {
+      // étant donné
       const { fixture, form, importer } = await setup();
       importer.pending.set(true);
+
+      // quand
       form.submitted.emit(FORM);
       await fixture.whenStable();
+
+      // alors
       expect(importer.importPending).toHaveBeenCalledOnce();
 
+      // quand
       importer.busy.set(true);
       await fixture.whenStable();
       importer.busy.set(false);
       await fixture.whenStable();
 
+      // alors
       expect(store.create).not.toHaveBeenCalled();
       expect(form.isPending()).toBe(false);
       await expect.element(page.getByRole('alert')).toHaveTextContent("Une pièce n'a pas pu être lue (voir le message des pièces) : réessayez « Importer » ou retirez-la, puis créez le devis.");
     });
 
-    it('un envoi en échec : rien n’est lu ni créé, le courtier est prévenu', async () => {
+    it('doit ne rien lire ni créer et doit prévenir le courtier quand un envoi a échoué', async () => {
+      // étant donné
       const { fixture, form, importer } = await setup();
       importer.failed.set(true);
       importer.pending.set(true);
+
+      // quand
       form.submitted.emit(FORM);
       await fixture.whenStable();
 
+      // alors
       expect(importer.importPending).not.toHaveBeenCalled();
       expect(store.create).not.toHaveBeenCalled();
       await expect.element(page.getByRole('alert')).toHaveTextContent("Une pièce n'a pas pu être envoyée : retirez-la ou déposez-la à nouveau avant de créer le devis.");
     });
   });
 
-  it('client créé sans pièce : son dossier est créé tout de suite', async () => {
+  it('doit créer le dossier tout de suite quand le client est créé sans pièce', async () => {
+    // étant donné
     const { fixture } = await setup();
+
+    // quand
     store.createdId.set('a9');
     await fixture.whenStable();
+
+    // alors
     expect(store.attachPieces).not.toHaveBeenCalled();
     expect(devis.start).toHaveBeenCalledExactlyOnceWith('a9');
   });
 
   describe('pièces lues', () => {
-    it('pré-remplissent le formulaire : la première lecture d’un champ l’emporte, un Kbis rend le client professionnel', async () => {
+    it('doit pré-remplir le formulaire : la première lecture d’un champ l’emporte, un Kbis rend le client professionnel', async () => {
+      // étant donné
       const { fixture, form, read } = await setup();
+
+      // quand
       read(
         piece('cin', { lastName: 'Martin', firstName: 'Léa' }),
         piece('kbis', { lastName: 'Autre', companyName: 'ACME SAS', siret: '12345678901234' }),
       );
       await fixture.whenStable();
+
+      // alors
       expect(form.prefill()).toEqual({ lastName: 'Martin', firstName: 'Léa', companyName: 'ACME SAS', siret: '12345678901234', type: 'pro' });
     });
 
-    it('client créé : les pièces sont rangées avec lui avant la création du dossier, qui les lira', async () => {
+    it('doit ranger les pièces avec le client créé avant la création du dossier, qui les lira', async () => {
+      // étant donné
       const { fixture, read } = await setup();
       const permis = piece('permis', { lastName: 'Martin' });
       read(permis);
       await fixture.whenStable();
 
+      // quand
       store.createdId.set('a9');
       await fixture.whenStable();
+
+      // alors
       expect(store.attachPieces).toHaveBeenCalledWith({ assureId: 'a9', pieces: [permis] });
       expect(devis.start).not.toHaveBeenCalled();
 
+      // quand
       store.piecesAttachResult.set('ok');
       await fixture.whenStable();
+
+      // alors
       expect(snackBar.open).not.toHaveBeenCalled();
       expect(devis.start).toHaveBeenCalledExactlyOnceWith('a9');
     });
 
-    it('une pièce non rangée : prévenu, et le dossier est créé quand même', async () => {
+    it('doit prévenir le courtier et créer le dossier quand même quand une pièce n’est pas rangée', async () => {
+      // étant donné
       const { fixture, read } = await setup();
       read(piece('carte_grise', {}));
       await fixture.whenStable();
       store.createdId.set('a9');
       await fixture.whenStable();
 
+      // quand
       store.piecesAttachResult.set('partial');
       await fixture.whenStable();
+
+      // alors
       expect(snackBar.open).toHaveBeenCalledWith(
         "Le client est créé, mais une pièce n'a pas pu être rangée avec lui : elle ne sera pas lue pour le questionnaire.",
         undefined,
@@ -245,21 +309,29 @@ describe('NewAssureContainerComponent', () => {
     });
   });
 
-  it('dossier créé : son brouillon s’ouvre', async () => {
+  it('doit ouvrir le brouillon du dossier quand il est créé', async () => {
+    // étant donné
     const { fixture } = await setup();
+
+    // quand
     devis.dossierId.set('d1');
     await fixture.whenStable();
 
+    // alors
     expect(navigate).toHaveBeenCalledExactlyOnceWith(['/espace/dossiers', 'd1', 'brouillon']);
   });
 
-  it('dossier refusé : prévenu, la fiche du client créé s’ouvre', async () => {
+  it('doit prévenir le courtier et ouvrir la fiche du client créé quand le dossier est refusé', async () => {
+    // étant donné
     const { fixture } = await setup();
     store.createdId.set('a9');
     await fixture.whenStable();
+
+    // quand
     devis.error.set('Produit introuvable ou inactif.');
     await fixture.whenStable();
 
+    // alors
     expect(snackBar.open).toHaveBeenCalledWith(
       "Le client est créé, mais le dossier du devis n'a pas pu être ouvert : Produit introuvable ou inactif.",
       undefined,
@@ -268,18 +340,27 @@ describe('NewAssureContainerComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/espace/clients', 'a9']);
   });
 
-  it('pendant l’ouverture du dossier, le formulaire reste bloqué et l’attente est annoncée', async () => {
+  it('doit garder le formulaire bloqué et annoncer l’attente pendant l’ouverture du dossier', async () => {
+    // étant donné
     const { fixture, form } = await setup();
+
+    // quand
     devis.starting.set(true);
     await fixture.whenStable();
 
+    // alors
     expect(form.isPending()).toBe(true);
     await expect.element(page.getByRole('status')).toHaveTextContent('Ouverture du questionnaire…');
   });
 
-  it('client créé : plus rien à protéger à la sortie', async () => {
+  it('doit ne plus rien protéger à la sortie quand le client est créé', async () => {
+    // étant donné
     const { fixture } = await setup();
+
+    // quand
     store.createdId.set('a9');
+
+    // alors
     expect(fixture.componentInstance.hasUnsavedChanges()).toBe(false);
   });
 });

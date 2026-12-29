@@ -102,7 +102,7 @@
       <button mat-stroked-button type="button" (click)="openExtranet.emit()">
         <mat-icon>open_in_new</mat-icon>{{ text.openExtranet }}
       </button>
-      <button mat-button type="button" [disabled]="busy()" [attr.aria-busy]="busy()" (click)="cancel.emit()">
+      <button mat-button type="button" [disabled]="busy()" [attr.aria-busy]="busy()" (click)="cancelRequested.emit()">
         @if (busy()) {
           <mat-progress-spinner class="busy" mode="indeterminate" diameter="16" aria-hidden="true" />
         } @else {

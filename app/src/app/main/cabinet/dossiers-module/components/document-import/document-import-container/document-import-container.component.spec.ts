@@ -58,8 +58,11 @@ describe('DocumentImportContainerComponent', () => {
     return { view };
   }
 
-  it("transmet l'état de l'import, et du dossier les libellés et réponses actuelles", async () => {
+  it("doit transmettre l'état de l'import, et du dossier les libellés et réponses actuelles", async () => {
+    // étant donné
     const { view } = await setup();
+
+    // alors
     expect(view.editable()).toBe(true);
     expect(view.documents()).toEqual([DOC]);
     expect(view.type()).toBe('permis');
@@ -71,13 +74,19 @@ describe('DocumentImportContainerComponent', () => {
     expect(view.answers()).toBe(answers);
   });
 
-  it('dossier non modifiable : transmis tel quel', async () => {
+  it('doit transmettre tel quel un dossier non modifiable', async () => {
+    // étant donné
     const { view } = await setup(false);
+
+    // alors
     expect(view.editable()).toBe(false);
   });
 
-  it('chaque action passe au store', async () => {
+  it('doit passer chaque action au store quand la vue l’émet', async () => {
+    // étant donné
     const { view } = await setup();
+
+    // quand
     view.typeChanged.emit('cin');
     view.filesPicked.emit(null);
     view.fileTypeChanged.emit({ id: 2, type: 'permis' });
@@ -90,6 +99,7 @@ describe('DocumentImportContainerComponent', () => {
     view.proposalDismissed.emit();
     view.downloadRequested.emit(DOC);
 
+    // alors
     expect(store.setType).toHaveBeenCalledWith('cin');
     expect(store.pickFiles).toHaveBeenCalledWith(null);
     expect(store.setFileType).toHaveBeenCalledWith(2, 'permis');

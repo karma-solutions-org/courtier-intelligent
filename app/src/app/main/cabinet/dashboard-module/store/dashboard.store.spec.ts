@@ -51,7 +51,8 @@ describe('DashboardStore', () => {
     TestBed.tick();
   });
 
-  it('lit les dossiers du cabinet : la corbeille est écartée des compteurs mais compte dans la conversion', () => {
+  it('doit lire les dossiers du cabinet, en écartant la corbeille des compteurs mais pas de la conversion', () => {
+    // alors
     expect(watchAllDossiers).toHaveBeenCalledExactlyOnceWith('c1');
     expect(store.loaded()).toBe(true);
     expect(store.dossiers().map((d) => d.id)).toEqual(['d1', 'd2', 'd3']);
@@ -61,36 +62,49 @@ describe('DashboardStore', () => {
     expect(store.conversionByProduct().map((r) => r.key)).toEqual(['mrh', 'auto']);
   });
 
-  it('liste mes dossiers à traiter', () => {
+  it('doit lister mes dossiers à traiter', () => {
+    // alors
     expect(store.toProcess().map((d) => d.id)).toEqual(['d1']);
     expect(store.toFollowUp()).toEqual([]);
   });
 
-  it('nomme membres, produits et assurés', () => {
+  it('doit nommer les membres, les produits et les assurés', () => {
+    // alors
     expect(store.memberNames().get('u1')).toBe('Jean');
     expect(store.memberNames().get('u2')).toBe('m@test.fr');
     expect(store.productNames().get('auto')).toBe('Auto');
     expect(store.assureById().has('a1')).toBe(true);
   });
 
-  it('reconnaît un administrateur', () => {
+  it('doit reconnaître un administrateur quand le rôle devient admin', () => {
+    // étant donné
     expect(store.isAdmin()).toBe(false);
+
+    // quand
     role.set('admin');
+
+    // alors
     expect(store.isAdmin()).toBe(true);
   });
 
-  it("une écoute refusée affiche l'erreur et marque le chargement terminé", () => {
+  it("doit afficher l'erreur et marquer le chargement terminé quand l'écoute est refusée", () => {
+    // quand
     dossiers$.error({ code: 'permission-denied', message: 'Missing permissions.' });
 
+    // alors
     expect(store.error()).toContain('droits');
     expect(store.loaded()).toBe(true);
   });
 
-  it("sans cabinet, n'écoute rien", () => {
+  it("doit ne rien écouter quand il n'y a pas de cabinet", () => {
+    // étant donné
     watchAllDossiers.mockClear();
+
+    // quand
     cabinetId.set(null);
     TestBed.tick();
 
+    // alors
     expect(watchAllDossiers).not.toHaveBeenCalled();
   });
 });

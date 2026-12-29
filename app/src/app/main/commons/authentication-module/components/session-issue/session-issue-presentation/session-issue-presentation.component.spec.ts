@@ -15,18 +15,23 @@ async function setup(kind: keyof typeof SESSION_ISSUE_PAGE_STRUCTURE, notice: st
 }
 
 describe('SessionIssuePresentationComponent', () => {
-  it('appareil non autorisé : explication et marche à suivre', async () => {
+  it("doit expliquer l'appareil non autorisé et donner la marche à suivre", async () => {
+    // étant donné
     const content = SESSION_ISSUE_PAGE_STRUCTURE.device_not_authorized;
     const root = await setup('device_not_authorized');
 
+    // alors
     await expect.element(root.getByRole('heading', { name: content.title })).toBeVisible();
     await expect.element(root.getByText(content.explanation)).toBeVisible();
     expect(root.getByRole('listitem').elements().map(li => li.textContent?.trim())).toEqual(content.steps);
     await expect.element(root.getByRole('link', { name: 'Retour à la connexion' })).toHaveAttribute('href', '/connexion');
   });
 
-  it('session ouverte ailleurs, avec la précision du serveur', async () => {
+  it('doit afficher la session ouverte ailleurs, avec la précision du serveur', async () => {
+    // étant donné
     const root = await setup('session_replaced', 'Un administrateur a réinitialisé votre appareil.');
+
+    // alors
     await expect.element(root.getByRole('heading', { name: 'Session ouverte ailleurs' })).toBeVisible();
     await expect.element(root.getByText('Un administrateur a réinitialisé votre appareil.')).toBeVisible();
   });

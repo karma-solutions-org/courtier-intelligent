@@ -5,6 +5,11 @@ import { connectFunctionsEmulator, Functions, getFunctions } from 'firebase/func
 
 /** Remplacé par esbuild : `npm run build:emulators` vise les emulators locaux. */
 declare const __USE_EMULATORS__: boolean;
+/** Remplacé par esbuild : `npm run build:e2e` vise les émulateurs des tests E2E de l'app. */
+declare const __E2E__: boolean;
+
+/** Le projet de démo des tests E2E de l'app (`app/src/environments/environment.e2e.ts`) : sans accès au vrai projet. */
+const E2E_PROJECT_ID = 'demo-courtier-intelligent';
 
 // Même projet Firebase que l'app (aibs-partenaire-testing, partagé avec d'autres applications).
 // Ces valeurs ne sont pas secrètes : l'accès est protégé par les règles Firestore et les Cloud Functions.
@@ -36,7 +41,8 @@ let instance: Firebase | null = null;
  */
 export function getFirebase(): Firebase {
   if (instance) return instance;
-  const app = initializeApp(FIREBASE_CONFIG);
+  const e2e = typeof __E2E__ !== 'undefined' && __E2E__;
+  const app = initializeApp(e2e ? { ...FIREBASE_CONFIG, projectId: E2E_PROJECT_ID, authDomain: `${E2E_PROJECT_ID}.firebaseapp.com`, storageBucket: `${E2E_PROJECT_ID}.appspot.com` } : FIREBASE_CONFIG);
   const auth = initializeAuth(app, { persistence: indexedDBLocalPersistence });
   const firestore = initializeFirestore(app, { ignoreUndefinedProperties: true, experimentalAutoDetectLongPolling: true });
   const functions = getFunctions(app, FUNCTIONS_REGION);

@@ -40,6 +40,10 @@
   color: var(--ci-text-muted);
 }
 
+h1.auth-subtitle {
+  font: inherit;
+}
+
 form {
   display: flex;
   flex-direction: column;

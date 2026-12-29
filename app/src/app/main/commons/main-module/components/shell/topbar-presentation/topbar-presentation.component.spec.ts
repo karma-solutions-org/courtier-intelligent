@@ -16,59 +16,106 @@ async function setup(inputs: Record<string, unknown> = {}) {
 }
 
 describe('TopbarPresentationComponent', () => {
-  it('module courant affiché quand il est connu', async () => {
+  it('doit afficher le module courant quand il est connu', async () => {
+    // étant donné
     const named = await setup({ moduleTitle: 'Clients' });
-    await expect.element(named.root.getByRole('navigation', { name: 'Module courant' })).toHaveTextContent('Clients');
 
-    TestBed.resetTestingModule();
+    // alors
+    await expect.element(named.root.getByRole('navigation', { name: 'Module courant' })).toHaveTextContent('Clients');
+  });
+
+  it("doit masquer le module courant quand il n'est pas connu", async () => {
+    // étant donné
     const none = await setup();
+
+    // alors
     await expect.element(none.root.getByRole('navigation', { name: 'Module courant' })).not.toBeInTheDocument();
   });
 
-  it('bouton de menu (mobile) seulement sur demande', async () => {
+  it('doit masquer le bouton de menu (mobile) par défaut', async () => {
+    // étant donné
     const hidden = await setup();
-    await expect.element(hidden.root.getByRole('button', { name: 'Ouvrir le menu' })).not.toBeInTheDocument();
 
-    TestBed.resetTestingModule();
+    // alors
+    await expect.element(hidden.root.getByRole('button', { name: 'Ouvrir le menu' })).not.toBeInTheDocument();
+  });
+
+  it('doit émettre l’ouverture du menu quand le bouton de menu (mobile) est demandé puis cliqué', async () => {
+    // étant donné
     const shown = await setup({ showMenuButton: true });
+
+    // quand
     await shown.root.getByRole('button', { name: 'Ouvrir le menu' }).click();
+
+    // alors
     expect(shown.events).toEqual(['menu']);
   });
 
-  it("avatar : initiales du nom (ou de l'email), logo du cabinet s'il existe", async () => {
+  it("doit afficher dans l'avatar les initiales du nom", async () => {
+    // étant donné
     const name = await setup();
-    await expect.element(name.root.getByRole('button', { name: 'Menu utilisateur' })).toHaveTextContent('LM');
 
-    TestBed.resetTestingModule();
+    // alors
+    await expect.element(name.root.getByRole('button', { name: 'Menu utilisateur LM' })).toHaveTextContent('LM');
+  });
+
+  it("doit afficher dans l'avatar les initiales de l'email quand il sert de nom", async () => {
+    // étant donné
     const email = await setup({ displayName: 'paul.durand@b.fr' });
-    await expect.element(email.root.getByRole('button', { name: 'Menu utilisateur' })).toHaveTextContent('PD');
 
-    TestBed.resetTestingModule();
+    // alors
+    await expect.element(email.root.getByRole('button', { name: 'Menu utilisateur PD' })).toHaveTextContent('PD');
+  });
+
+  it("doit afficher le logo du cabinet dans l'avatar s'il existe", async () => {
+    // étant donné
     const logo = await setup({ logoUrl: 'https://cdn/logo.png' });
+
+    // alors
     await expect.element(logo.root.getByRole('img', { name: 'Logo du cabinet' })).toHaveAttribute('src', 'https://cdn/logo.png');
   });
 
-  it('menu utilisateur : identité, rôle, email, puis déconnexion', async () => {
+  it("doit montrer l'identité, le rôle et l'email dans le menu utilisateur, puis émettre la déconnexion quand l'utilisateur se déconnecte", async () => {
+    // étant donné
     const { root, events } = await setup();
-    await root.getByRole('button', { name: 'Menu utilisateur' }).click();
+
+    // quand
+    await root.getByRole('button', { name: /^Menu utilisateur/ }).click();
+
+    // alors
     const menu = page.getByRole('menu');
     await expect.element(menu.getByText('Léa Martin')).toBeVisible();
     await expect.element(menu.getByText('Administrateur')).toBeVisible();
     await expect.element(menu.getByText('lea@b.fr')).toBeVisible();
+
+    // quand
     await menu.getByRole('menuitem', { name: /Se déconnecter/ }).click();
+
+    // alors
     expect(events).toEqual(['signedOut']);
   });
 
-  it("état de l'extension Chrome : rien tant que la détection n'a pas répondu", async () => {
+  it("doit masquer l'état de l'extension Chrome tant que la détection n'a pas répondu", async () => {
+    // étant donné
     const unknown = await setup();
+
+    // alors
     await expect.element(unknown.root.getByText(/Extension/)).not.toBeInTheDocument();
+  });
 
-    TestBed.resetTestingModule();
+  it('doit signaler une extension Chrome non installée', async () => {
+    // étant donné
     const absent = await setup({ extension: { status: 'absent' } });
-    await expect.element(absent.root.getByText('Extension non installée')).toBeVisible();
 
-    TestBed.resetTestingModule();
+    // alors
+    await expect.element(absent.root.getByText('Extension non installée')).toBeVisible();
+  });
+
+  it('doit signaler une extension Chrome installée', async () => {
+    // étant donné
     const installed = await setup({ extension: { status: 'installed', version: '1.4.0', signedIn: true, uid: 'u1' } });
+
+    // alors
     await expect.element(installed.root.getByText('Extension installée')).toBeVisible();
   });
 });

@@ -35,43 +35,66 @@ describe('SubscriptionDialogPresentationComponent', () => {
     };
   }
 
-  it('numéro de contrat et date d’effet obligatoires', async () => {
+  it('doit exiger le numéro de contrat et la date d’effet', async () => {
+    // étant donné
     const { contract, date, confirm } = open();
+
+    // alors
     await expect.element(confirm).toBeDisabled();
 
+    // quand
     await contract.fill('CT-2027-001');
+
+    // alors
     await expect.element(confirm).toBeDisabled();
 
+    // quand
     await date.fill(dayFromToday(10).typed);
+
+    // alors
     await expect.element(confirm).toBeEnabled();
 
+    // quand
     await contract.fill('   ');
+
+    // alors
     await expect.element(confirm).toBeDisabled();
   });
 
-  it('renvoie le numéro sans espaces autour et la date au format AAAA-MM-JJ', async () => {
+  it('doit renvoyer le numéro sans espaces autour et la date au format AAAA-MM-JJ quand le courtier enregistre', async () => {
+    // étant donné
     const { contract, date, confirm } = open();
     const effective = dayFromToday(30);
+
+    // quand
     await contract.fill('  CT-2027-001 ');
     await date.fill(effective.typed);
     await confirm.click();
 
+    // alors
     expect(close).toHaveBeenCalledWith({ contractNumber: 'CT-2027-001', effectiveDate: effective.iso });
   });
 
-  it("refuse une date d'effet à plus de deux ans, avec le motif", async () => {
+  it("doit refuser une date d'effet à plus de deux ans, avec le motif", async () => {
+    // étant donné
     const { root, contract, date, confirm } = open();
+
+    // quand
     await contract.fill('CT-1');
     await date.fill(dayFromToday(3 * 365).typed);
 
+    // alors
     await expect.element(confirm).toBeDisabled();
     await expect
       .element(root.getByText("La date d'effet doit être comprise entre un an avant et deux ans après aujourd'hui."))
       .toBeVisible();
   });
 
-  it('limite le numéro de contrat à 50 caractères', async () => {
+  it('doit limiter le numéro de contrat à 50 caractères', async () => {
+    // étant donné
     const { contract } = open();
+
+    // alors
     await expect.element(contract).toHaveAttribute('maxlength', '50');
   });
 });

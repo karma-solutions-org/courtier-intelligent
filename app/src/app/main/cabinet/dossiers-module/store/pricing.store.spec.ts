@@ -95,66 +95,97 @@ describe('PricingStore', () => {
     TestBed.tick();
   });
 
-  it('une carte par assureur du produit, limitée aux assureurs activés par le cabinet, avec son job', () => {
+  it('doit montrer une carte par assureur du produit, avec son job', () => {
+    // alors
     expect(store.cards().map((c) => c.insurer.id)).toEqual(['a', 'b']);
     expect(store.cards()[0].job?.status).toBe('failed');
+  });
 
+  it('doit limiter les cartes aux assureurs activés par le cabinet', () => {
+    // quand
     cabinet.set({ enabledInsurers: ['b'] });
+
+    // alors
     expect(store.cards().map((c) => c.insurer.id)).toEqual(['b']);
   });
 
-  it("bloque la tarification tant que le besoin n'est pas validé", () => {
+  it('doit permettre la tarification quand le besoin est validé', () => {
+    // alors
     expect(store.canPrice()).toBe(true);
+  });
+
+  it("doit bloquer la tarification tant que le besoin n'est pas validé", () => {
+    // quand
     dossier.set({ id: 'd1', productId: 'auto', status: 'complet', needAnalysis: null });
+
+    // alors
     expect(store.canPrice()).toBe(false);
   });
 
-  it("lance le job puis dirige l'onglet ouvert vers l'extranet", () => {
+  it("doit lancer le job puis diriger l'onglet ouvert vers l'extranet", () => {
+    // étant donné
     const target = fakeWindow();
+
+    // quand
     store.launch('a', target);
 
+    // alors
     expect(service.launch).toHaveBeenCalledWith('d1', 'a');
     expect(target.location.href).toBe('https://a.example/connexion');
     expect(store.busy()).toEqual([]);
     expect(store.successMessage()).toContain('Tarification lancée');
   });
 
-  it("en cas de refus du serveur, ferme l'onglet ouvert et affiche le message", () => {
+  it("doit fermer l'onglet ouvert et afficher le message quand le serveur refuse", () => {
+    // étant donné
     service.launch.mockReturnValue(
       throwError(() => ({ code: 'functions/failed-precondition', message: 'Validez le besoin.' })),
     );
     const target = fakeWindow();
+
+    // quand
     store.launch('a', target);
 
+    // alors
     expect(target.close).toHaveBeenCalled();
     expect(store.error()).toBe('Validez le besoin.');
   });
 
-  it('refuse de lancer tant qu’une question obligatoire est sans réponse', () => {
+  it('doit refuser de lancer tant qu’une question obligatoire est sans réponse', () => {
+    // étant donné
     missing.set(['vehicle.parkingPostalCode']);
     const target = fakeWindow();
+
+    // quand
     store.launch('a', target);
 
+    // alors
     expect(service.launch).not.toHaveBeenCalled();
     expect(target.close).toHaveBeenCalled();
     expect(store.error()).toContain('Code postal du lieu de stationnement');
   });
 
-  it('ignore un second lancement pour un assureur déjà en cours (double clic)', () => {
+  it('doit ignorer un second lancement pour un assureur déjà en cours (double clic)', () => {
+    // étant donné
     const pending = new Subject<{ dossierStatus: string; attempts: number; extranetUrl: string }>();
     service.launch.mockReturnValue(pending);
+
+    // quand
     store.launch('a', fakeWindow());
     store.launch('a', fakeWindow());
 
+    // alors
     expect(service.launch).toHaveBeenCalledOnce();
     expect(store.busy()).toEqual(['a']);
 
+    // quand
     pending.next({ dossierStatus: 'tarification', attempts: 1, extranetUrl: 'https://a.example' });
     pending.complete();
+    // alors
     expect(store.busy()).toEqual([]);
   });
 
-  describe('Tarifer sur tous les extranets', () => {
+  describe('étant donné un dossier sans job, à tarifer sur tous les extranets', () => {
     beforeEach(() => {
       // Aucun job : les deux assureurs du produit sont à lancer.
       service.watchJobs.mockReturnValue(of([]));
@@ -165,12 +196,15 @@ describe('PricingStore', () => {
       );
     });
 
-    it("écrit un job par assureur à lancer, l'un après l'autre, puis l'extension ouvre leurs extranets", () => {
+    it("doit écrire un job par assureur à lancer, l'un après l'autre, puis l'extension ouvre leurs extranets", () => {
+      // étant donné
       expect(store.launchable().map((card) => card.insurer.id)).toEqual(['a', 'b']);
       extension.openExtranets.mockReturnValue(of({ ok: true, opened: ['a', 'b'], refused: [] }));
 
+      // quand
       store.launchAll();
 
+      // alors
       expect(service.launch.mock.calls).toEqual([
         ['d1-bis', 'a'],
         ['d1-bis', 'b'],
@@ -185,7 +219,8 @@ describe('PricingStore', () => {
       expect(store.busy()).toEqual([]);
     });
 
-    it("un refus du serveur pour un assureur n'empêche pas les autres", () => {
+    it("doit lancer les autres assureurs quand le serveur en refuse un", () => {
+      // étant donné
       service.launch.mockImplementation((_dossierId: string, insurerId: string) =>
         insurerId === 'a'
           ? throwError(() => ({ code: 'functions/failed-precondition', message: 'Déjà en cours.' }))
@@ -193,27 +228,35 @@ describe('PricingStore', () => {
       );
       extension.openExtranets.mockReturnValue(of({ ok: true, opened: ['b'], refused: [] }));
 
+      // quand
       store.launchAll();
 
+      // alors
       expect(extension.openExtranets).toHaveBeenCalledWith('d1-bis', [{ insurerId: 'b', url: 'https://b.example' }]);
       expect(store.error()).toBe('a : Déjà en cours.');
       expect(store.successMessage()).toContain('chez 1 assureur :');
     });
 
-    it("l'extension n'ouvre pas les extranets : le message l'explique, les jobs restent lancés", () => {
+    it("doit l'expliquer par un message, les jobs restant lancés, quand l'extension n'ouvre pas les extranets", () => {
+      // étant donné
       extension.openExtranets.mockReturnValue(of({ ok: false, message: "Connectez l'extension." }));
 
+      // quand
       store.launchAll();
 
+      // alors
       expect(service.launch).toHaveBeenCalledTimes(2);
       expect(store.error()).toBe("Connectez l'extension.");
     });
 
-    it('refuse de lancer tant qu’une question obligatoire est sans réponse', () => {
+    it('doit refuser de lancer tant qu’une question obligatoire est sans réponse', () => {
+      // étant donné
       missing.set(['vehicle.parkingPostalCode']);
 
+      // quand
       store.launchAll();
 
+      // alors
       expect(service.launch).not.toHaveBeenCalled();
       expect(store.error()).toContain('Code postal du lieu de stationnement');
     });
@@ -223,11 +266,13 @@ describe('PricingStore', () => {
     const offer = (extra: Partial<Offer> = {}) => ({ id: 'x', source: 'auto', review: 'validated', ...extra }) as Offer;
     const job = (status: QuoteJob['status']) => ({ id: 'x', status }) as QuoteJob;
 
-    it('rien de lancé : pas de résumé', () => {
+    it("doit ne rendre aucun résumé quand rien n'est lancé", () => {
+      // alors
       expect(pricingSummary([{ job: null, offer: null }])).toBeNull();
     });
 
-    it('compte les tarifs obtenus (à vérifier compris), en cours, en attente du courtier et en échec', () => {
+    it('doit compter les tarifs obtenus (à vérifier compris), en cours, en attente du courtier et en échec', () => {
+      // alors
       expect(
         pricingSummary([
           { job: job('captured'), offer: offer() },
@@ -240,7 +285,8 @@ describe('PricingStore', () => {
       ).toEqual({ total: 6, obtained: 2, toReview: 1, inProgress: 1, needsAction: 1, failed: 1 });
     });
 
-    it("un tarif périmé n'est plus obtenu ; relancé, il est en cours", () => {
+    it("doit compter un tarif périmé comme non obtenu, et en cours quand il est relancé", () => {
+      // alors
       expect(
         pricingSummary([
           { job: job('captured'), offer: offer({ stale: true }) },
@@ -250,74 +296,96 @@ describe('PricingStore', () => {
     });
   });
 
-  it("une erreur d'écoute est affichée et termine le chargement", () => {
+  it("doit afficher une erreur d'écoute et terminer le chargement", () => {
+    // étant donné : le premier chargement s'est terminé sans erreur
     expect(store.loaded()).toBe(true);
     expect(store.error()).toBeNull();
 
+    // quand
     service.watchJobs.mockReturnValue(throwError(() => ({ message: 'Accès refusé.' })));
     const other = TestBed.inject(DossierStore).selectedId as ReturnType<typeof signal<string>>;
     other.set('d2');
     TestBed.tick();
 
+    // alors
     expect(store.error()).toBe('Accès refusé.');
     expect(store.loaded()).toBe(true);
   });
 
   describe('actions sur une carte', () => {
-    it('annule une tarification en cours', () => {
+    it('doit annuler une tarification en cours', () => {
+      // quand
       store.cancel('a');
+      // alors
       expect(service.cancel).toHaveBeenCalledWith('d1', 'a');
       expect(store.successMessage()).toBe(PRICING_CANCELLED_TEXT);
       expect(store.busy()).toEqual([]);
     });
 
-    it("envoie les champs manquants à l'extension", () => {
+    it("doit envoyer les champs manquants à l'extension", () => {
+      // quand
       store.complete('a', { 'driver.profession': 'Infirmière' });
+      // alors
       expect(service.complete).toHaveBeenCalledWith('d1', 'a', { 'driver.profession': 'Infirmière' });
       expect(store.successMessage()).toContain("l'extension reprend le remplissage");
     });
 
-    it('valide un tarif lu par l’extension, au nom du courtier connecté', () => {
+    it('doit valider un tarif lu par l’extension, au nom du courtier connecté', () => {
+      // quand
       store.validateOffer('a');
+      // alors
       expect(service.validateOffer).toHaveBeenCalledWith('c1', 'd1', 'a', 'u1');
       expect(store.successMessage()).toBe('Tarif validé.');
     });
 
-    describe('offre saisie à la main', () => {
+    describe('étant donné une offre saisie à la main', () => {
       const offer = { quoteNumber: 'D-1', premiumAnnual: 500, premiumMonthly: null, deductibles: {}, guarantees: [], exclusions: [] };
 
-      it('sans devis joint : enregistre seulement l’offre', () => {
+      it('doit enregistrer seulement l’offre quand aucun devis n’est joint', () => {
+        // quand
         store.saveManualOffer('a', { offer, file: null });
+        // alors
         expect(service.uploadQuoteDocument).not.toHaveBeenCalled();
         expect(service.saveManualOffer).toHaveBeenCalledWith('d1', 'a', offer, null);
         expect(store.successMessage()).toBe('Offre enregistrée.');
       });
 
-      it("devis joint : rangé dans les devis du dossier, nommé d'après l'assureur, avant l'enregistrement", () => {
+      it("doit ranger le devis joint dans les devis du dossier, nommé d'après l'assureur, avant l'enregistrement", () => {
+        // étant donné
         const file = new File(['%PDF'], 'Devis Allianz.PDF', { type: 'application/pdf' });
+
+        // quand
         store.saveManualOffer('a', { offer, file });
 
+        // alors
         const [path, sent] = service.uploadQuoteDocument.mock.calls[0];
         expect(path).toMatch(/^cabinets\/c1\/dossiers\/d1\/devis\/a-\d+\.pdf$/);
         expect(sent).toBe(file);
         expect(service.saveManualOffer).toHaveBeenCalledWith('d1', 'a', offer, { storagePath: path, fileName: 'Devis Allianz.PDF' });
       });
 
-      it("envoi du devis refusé : l'offre n'est pas enregistrée, le message est affiché", () => {
+      it("doit ne pas enregistrer l'offre et afficher le message quand l'envoi du devis est refusé", () => {
+        // étant donné
         service.uploadQuoteDocument.mockReturnValue(throwError(() => ({ code: 'storage/unauthorized', message: 'x' })));
+
+        // quand
         store.saveManualOffer('a', { offer, file: new File(['x'], 'd.pdf', { type: 'application/pdf' }) });
 
+        // alors
         expect(service.saveManualOffer).not.toHaveBeenCalled();
         expect(store.error()).toContain("L'envoi du fichier a été refusé");
         expect(store.busy()).toEqual([]);
       });
     });
 
-    it('des assureurs différents avancent en parallèle', () => {
+    it('doit faire avancer en parallèle des assureurs différents', () => {
+      // étant donné
       const pending = new Subject<{ status: 'cancelled' }>();
       service.cancel.mockReturnValue(pending);
+      // quand
       store.cancel('a');
       store.cancel('b');
+      // alors
       expect(service.cancel).toHaveBeenCalledTimes(2);
       expect(store.busy()).toEqual(['a', 'b']);
     });

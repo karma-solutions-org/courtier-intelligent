@@ -51,14 +51,17 @@ describe('ComparisonStore', () => {
   });
 
   describe('offres', () => {
-    it('suit les offres du dossier sélectionné', () => {
+    it('doit suivre les offres du dossier sélectionné', () => {
+      // alors
       expect(pricing.watchOffers).toHaveBeenCalledWith('c1', 'd1');
       expect(store.loaded()).toBe(true);
     });
 
-    it('classe les colonnes par score décroissant, une offre sans score en dernier, avec le nom de l’assureur', () => {
+    it('doit classer les colonnes par score décroissant, une offre sans score en dernier, avec le nom de l’assureur', () => {
+      // quand
       offers$.next([offer('gamma', { score: undefined }), offer('alpha', { score: 40 }), offer('beta', { score: 90 })]);
 
+      // alors
       expect(store.columns().map((c) => [c.insurerId, c.insurerName])).toEqual([
         ['beta', 'Beta'],
         ['alpha', 'Alpha Assurances'],
@@ -66,45 +69,61 @@ describe('ComparisonStore', () => {
       ]);
     });
 
-    it("écarte du comparatif les tarifs lus par l'extension pas encore vérifiés, et les liste à part", () => {
+    it("doit écarter du comparatif les tarifs lus par l'extension pas encore vérifiés, et les lister à part", () => {
+      // quand
       offers$.next([offer('alpha', { source: 'auto', review: 'pending' }), offer('beta', { source: 'auto', review: 'validated' })]);
 
+      // alors
       expect(store.columns().map((c) => c.insurerId)).toEqual(['beta']);
       expect(store.toReviewNames()).toEqual(['Alpha Assurances']);
     });
 
-    it('liste les offres à refaire', () => {
+    it('doit lister les offres à refaire', () => {
+      // quand
       offers$.next([offer('alpha', { stale: true }), offer('beta')]);
 
+      // alors
       expect(store.staleNames()).toEqual(['Alpha Assurances']);
     });
 
-    it('vide les offres et repart en chargement quand un autre dossier est sélectionné', () => {
+    it('doit vider les offres et repartir en chargement quand un autre dossier est sélectionné', () => {
+      // étant donné
       offers$.next([offer('alpha')]);
       const next$ = new Subject<Offer[]>();
       pricing.watchOffers.mockReturnValueOnce(next$);
+
+      // quand
       dossierStore.selectedId.set('d2');
       TestBed.tick();
 
+      // alors
       expect(store.offers()).toEqual([]);
       expect(store.loaded()).toBe(false);
       expect(pricing.watchOffers).toHaveBeenLastCalledWith('c1', 'd2');
     });
 
-    it("une écoute refusée affiche l'erreur et marque le chargement terminé", () => {
+    it("doit afficher l'erreur et marquer le chargement terminé quand l'écoute est refusée", () => {
+      // étant donné
       pricing.watchOffers.mockReturnValueOnce(throwError(() => ({ code: 'permission-denied', message: 'Missing or insufficient permissions.' })));
+
+      // quand
       dossierStore.selectedId.set('d2');
       TestBed.tick();
 
+      // alors
       expect(store.error()).toContain('droits');
       expect(store.loaded()).toBe(true);
     });
 
-    it("sans dossier sélectionné, n'écoute rien", () => {
+    it("doit ne rien écouter quand aucun dossier n'est sélectionné", () => {
+      // étant donné
       pricing.watchOffers.mockClear();
+
+      // quand
       dossierStore.selectedId.set(null);
       TestBed.tick();
 
+      // alors
       expect(pricing.watchOffers).not.toHaveBeenCalled();
     });
   });
@@ -116,78 +135,113 @@ describe('ComparisonStore', () => {
       ['comparaison', true],
       ['decision', true],
       ['proposition_envoyee', false],
-    ])('statut %s : offre retenable = %s', (status, expected) => {
+    ])('doit rendre une offre retenable au statut %s : %s', (status, expected) => {
+      // étant donné
       withStatus(status);
 
+      // alors
       expect(store.canDecide()).toBe(expected);
     });
 
-    it("on ne peut revenir au comparatif qu'en « Décision »", () => {
+    it("doit interdire de revenir au comparatif hors « Décision »", () => {
+      // alors
       expect(store.canReopen()).toBe(false);
+    });
+
+    it("doit permettre de revenir au comparatif en « Décision »", () => {
+      // étant donné
       withStatus('decision');
+
+      // alors
       expect(store.canReopen()).toBe(true);
     });
 
-    it("retient l'offre et confirme", () => {
+    it("doit retenir l'offre et confirmer quand le courtier décide", () => {
+      // quand
       store.decide({ insurerId: 'alpha', justification: 'Meilleur prix' });
 
+      // alors
       expect(service.decide).toHaveBeenCalledExactlyOnceWith('d1', 'alpha', 'Meilleur prix');
       expect(store.successMessage()).toBe(COMPARISON_STRUCTURE.decisionSaved);
       expect(store.busy()).toBe(false);
     });
 
-    it('ignore un second clic pendant la décision en cours', () => {
+    it('doit ignorer un second clic pendant la décision en cours', () => {
+      // étant donné
       const pending = new Subject<{ status: DossierStatus }>();
       service.decide.mockReturnValueOnce(pending);
+
+      // quand
       store.decide({ insurerId: 'alpha', justification: 'x' });
       store.decide({ insurerId: 'beta', justification: 'y' });
 
+      // alors
       expect(store.busy()).toBe(true);
       expect(service.decide).toHaveBeenCalledOnce();
     });
 
-    it('affiche le refus du serveur', () => {
+    it('doit afficher le refus du serveur', () => {
+      // étant donné
       service.decide.mockReturnValueOnce(throwError(() => ({ code: 'functions/failed-precondition', message: 'Offre périmée.' })));
+
+      // quand
       store.decide({ insurerId: 'alpha', justification: 'x' });
 
+      // alors
       expect(store.error()).toBe('Offre périmée.');
       expect(store.busy()).toBe(false);
     });
 
-    it('sans dossier sélectionné, ne décide rien', () => {
+    it("doit ne rien décider quand aucun dossier n'est sélectionné", () => {
+      // étant donné
       dossierStore.selectedId.set(null);
+
+      // quand
       store.decide({ insurerId: 'alpha', justification: 'x' });
 
+      // alors
       expect(service.decide).not.toHaveBeenCalled();
     });
 
-    it('annule le choix : le dossier revient en « Comparaison »', () => {
+    it('doit ramener le dossier en « Comparaison » quand le courtier annule son choix', () => {
+      // quand
       store.reopen();
 
+      // alors
       expect(dossiers.changeStatus).toHaveBeenCalledExactlyOnceWith('d1', 'comparaison');
       expect(store.successMessage()).toContain('Retour au comparatif');
     });
 
-    it("affiche l'échec du retour au comparatif", () => {
+    it("doit afficher l'échec du retour au comparatif", () => {
+      // étant donné
       dossiers.changeStatus.mockReturnValueOnce(throwError(() => ({ code: 'functions/failed-precondition', message: 'Refusé.' })));
+
+      // quand
       store.reopen();
 
+      // alors
       expect(store.error()).toBe('Refusé.');
       expect(store.busy()).toBe(false);
     });
   });
 
-  it("clearSuccess n'efface que la confirmation, clearMessages efface aussi l'erreur", () => {
+  it("doit n'effacer que la confirmation avec clearSuccess, et aussi l'erreur avec clearMessages", () => {
+    // quand
     store.decide({ insurerId: 'alpha', justification: 'x' });
     store.clearSuccess();
+    // alors
     expect(store.successMessage()).toBeNull();
 
+    // quand
     service.decide.mockReturnValueOnce(throwError(() => ({ code: 'functions/aborted', message: 'Erreur.' })));
     store.decide({ insurerId: 'alpha', justification: 'x' });
     store.clearSuccess();
+    // alors
     expect(store.error()).toBe('Erreur.');
 
+    // quand
     store.clearMessages();
+    // alors
     expect(store.error()).toBeNull();
   });
 });

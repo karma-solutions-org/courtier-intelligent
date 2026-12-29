@@ -11,16 +11,24 @@ async function setup(status: DossierStatus) {
 }
 
 describe('StatusChipPresentationComponent', () => {
-  it.each(Object.keys(DOSSIER_STATUS_LABELS) as DossierStatus[])('statut « %s » : libellé et couleur', async status => {
+  it.each(Object.keys(DOSSIER_STATUS_LABELS) as DossierStatus[])('doit afficher le libellé et la couleur du statut « %s »', async status => {
+    // étant donné
     const { chip } = await setup(status);
+
+    // alors
     await expect.element(chip).toBeVisible();
     await expect.element(chip).toHaveAttribute('data-status', status);
   });
 
-  it('suit le changement de statut', async () => {
+  it('doit suivre le changement de statut', async () => {
+    // étant donné
     const { fixture } = await setup('tarification');
+
+    // quand
     fixture.componentRef.setInput('status', 'souscrit');
     await fixture.whenStable();
+
+    // alors
     await expect.element(page.elementLocator(fixture.nativeElement)).toHaveTextContent('Souscrit');
   });
 });

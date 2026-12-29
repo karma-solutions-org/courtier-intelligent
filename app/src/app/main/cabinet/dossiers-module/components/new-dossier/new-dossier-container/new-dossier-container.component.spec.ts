@@ -50,87 +50,142 @@ describe('NewDossierContainerComponent', () => {
     return { fixture, root, step };
   }
 
-  it('étape 1 : recherche et choix du client, puis « Continuer »', async () => {
+  it('doit faire rechercher et choisir le client à l’étape 1, puis passer au produit quand le courtier clique « Continuer »', async () => {
+    // étant donné
     const { root, step } = await setup();
+
+    // alors
     expect(store.resetStatus).toHaveBeenCalled();
     expect(step()).toBe('Client');
     const next = root.getByRole('button', { name: 'Continuer' });
     await expect.element(next).toBeDisabled();
 
+    // quand
     await root.getByRole('searchbox').fill('mart');
+
+    // alors
     expect(store.setAssureQuery).toHaveBeenLastCalledWith('mart');
     await expect.element(root.getByRole('radio', { name: /ACME SAS/ })).toBeInTheDocument();
+
+    // quand
     await root.getByRole('radio', { name: /Léa Martin/ }).click();
     await next.click();
+
+    // alors
     expect(step()).toBe('Produit');
   });
 
-  it('aucun client trouvé ; lien de création de client', async () => {
+  it('doit indiquer qu’aucun client n’est trouvé et proposer le lien de création de client', async () => {
+    // étant donné
     const { fixture, root } = await setup();
+
+    // quand
     store.assureResults.set([]);
     await fixture.whenStable();
+
+    // alors
     await expect.element(root.getByText('Aucun client trouvé.')).toBeVisible();
     await expect.element(root.getByRole('link', { name: /Créer un nouveau client/ })).toHaveAttribute('href', '/espace/clients/nouveau');
   });
 
-  it('étape 2 : choix du produit, création du brouillon, puis ouverture de son questionnaire', async () => {
+  it('doit créer le brouillon puis ouvrir son questionnaire quand le courtier choisit le produit à l’étape 2', async () => {
+    // étant donné
     const { fixture, root } = await setup();
     await root.getByRole('radio', { name: /Léa Martin/ }).click();
     await root.getByRole('button', { name: 'Continuer' }).click();
     await expect.element(root.getByRole('button', { name: 'Continuer' })).toBeDisabled();
 
+    // quand
     await root.getByRole('radio', { name: 'Habitation' }).click();
     await root.getByRole('button', { name: 'Continuer' }).click();
+
+    // alors
     expect(store.create).toHaveBeenCalledWith({ assureId: 'a1', productId: 'mrh' });
 
+    // quand
     store.createdId.set('d9');
     await fixture.whenStable();
+
+    // alors
     expect(navigate).toHaveBeenCalledWith(['/espace/dossiers', 'd9', 'brouillon']);
   });
 
-  it('création en cours : bouton bloqué et libellé d’attente', async () => {
+  it('doit bloquer le bouton avec un libellé d’attente pendant la création', async () => {
+    // étant donné
     const { fixture, root } = await setup([AUTO], 'a1');
+
+    // quand
     store.isPending.set(true);
     await fixture.whenStable();
+
+    // alors
     await expect.element(root.getByRole('button', { name: 'Création du dossier…' })).toBeDisabled();
   });
 
-  it('un seul produit disponible : présélectionné', async () => {
+  it('doit présélectionner le seul produit disponible', async () => {
+    // étant donné
     const { root } = await setup([AUTO], 'a1');
+
+    // alors
     await expect.element(root.getByRole('radio', { name: 'Auto' })).toBeChecked();
+
+    // quand
     await root.getByRole('button', { name: 'Continuer' }).click();
+
+    // alors
     expect(store.create).toHaveBeenCalledWith({ assureId: 'a1', productId: 'auto' });
   });
 
-  it('aucun produit : expliqué', async () => {
+  it("doit expliquer qu'aucun produit n'est disponible", async () => {
+    // étant donné
     const { root } = await setup([], 'a1');
+
+    // alors
     await expect.element(root.getByText(/Aucun produit n'est disponible/)).toBeVisible();
   });
 
-  describe('retour', () => {
-    it("étape 2 : « Retour » revient au choix du client ; étape 1 : « Annuler » revient aux clients", async () => {
-      const { root, step } = await setup();
-      await root.getByRole('radio', { name: /Léa Martin/ }).click();
-      await root.getByRole('button', { name: 'Continuer' }).click();
-      await root.getByRole('button', { name: 'Retour' }).click();
-      expect(step()).toBe('Client');
+  it("doit revenir au choix du client avec « Retour » à l'étape 2, puis aux clients avec « Annuler » à l'étape 1", async () => {
+    // étant donné
+    const { root, step } = await setup();
+    await root.getByRole('radio', { name: /Léa Martin/ }).click();
+    await root.getByRole('button', { name: 'Continuer' }).click();
 
-      await root.getByRole('button', { name: 'Annuler' }).click();
-      expect(navigateByUrl).toHaveBeenCalledWith('/espace/clients');
-    });
+    // quand
+    await root.getByRole('button', { name: 'Retour' }).click();
 
-    it("client présélectionné (depuis sa fiche) : directement au produit, « Annuler » ramène à sa fiche", async () => {
-      const { root, step } = await setup([AUTO, MRH], 'a1');
-      expect(step()).toBe('Produit');
-      await root.getByRole('button', { name: 'Annuler' }).click();
-      expect(navigateByUrl).toHaveBeenCalledWith('/espace/clients/a1');
-    });
+    // alors
+    expect(step()).toBe('Client');
+
+    // quand
+    await root.getByRole('button', { name: 'Annuler' }).click();
+
+    // alors
+    expect(navigateByUrl).toHaveBeenCalledWith('/espace/clients');
   });
 
-  it("affiche l'erreur du store", async () => {
+  it("doit aller directement au produit pour un client présélectionné (depuis sa fiche), et ramener à sa fiche quand le courtier annule", async () => {
+    // étant donné
+    const { root, step } = await setup([AUTO, MRH], 'a1');
+
+    // alors
+    expect(step()).toBe('Produit');
+
+    // quand
+    await root.getByRole('button', { name: 'Annuler' }).click();
+
+    // alors
+    expect(navigateByUrl).toHaveBeenCalledWith('/espace/clients/a1');
+  });
+
+  it("doit afficher l'erreur du store", async () => {
+    // étant donné
     const { fixture, root } = await setup();
+
+    // quand
     store.error.set('Création impossible.');
     await fixture.whenStable();
+
+    // alors
     await expect.element(root.getByRole('alert')).toHaveTextContent('Création impossible.');
   });
 });

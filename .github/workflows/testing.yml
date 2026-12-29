@@ -17,6 +17,10 @@ jobs:
     permissions:
       contents: read
       packages: read
+    # The Angular app lives in app/, beside the extension and the rules tests.
+    defaults:
+      run:
+        working-directory: app
 
     steps:
       - name: Checkout repository
@@ -25,10 +29,13 @@ jobs:
       - name: Set up project
         uses: ./.github/actions/setup
         with:
+          working-directory: app
           registry-url: 'https://npm.pkg.github.com'
 
       - name: Set up Playwright
         uses: ./.github/actions/playwright
+        with:
+          working-directory: app
 
       - name: Testing
-        run: npm run test
+        run: npm run test:ci

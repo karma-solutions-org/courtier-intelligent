@@ -29,9 +29,24 @@ export function applyOverrides(mappings: Mapping[], manual: ReadonlyMap<string, 
   );
 }
 
+/** Marque d'un champ déjà réécrit une fois : s'il est encore vide, c'est le courtier (ou l'extranet) qui le veut ainsi. */
+const REWRITTEN = '\u0000réécrit';
+
+/** L'extranet a-t-il vidé ce champ depuis qu'on l'a rempli (liste rechargée, bloc redessiné) ? */
+function isEmptied(elements: HTMLElement[]): boolean {
+  return (
+    elements.length > 0 &&
+    elements.every(el => {
+      if (el instanceof HTMLInputElement && (el.type === 'radio' || el.type === 'checkbox')) return el.type === 'radio' && !el.checked;
+      if (el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement) return el.value.trim() === '';
+      return false;
+    })
+  );
+}
+
 /**
  * Remplit les champs du plan (sans jamais cliquer sur un bouton). `written` garde les valeurs déjà écrites : un champ
- * que le courtier a pu corriger n'est pas réécrit.
+ * que le courtier a pu corriger n'est pas réécrit ; un champ que l'extranet a vidé entre-temps l'est, une seule fois.
  */
 export async function fillPlan(plan: FillPlan, analysis: FormAnalysis, written: Map<string, string>, quoteData: CanonicalData): Promise<Map<string, FillResult>> {
   const results = new Map<string, FillResult>();
@@ -39,7 +54,9 @@ export async function fillPlan(plan: FillPlan, analysis: FormAnalysis, written: 
     const elements = analysis.elements.get(field.key) ?? [];
     const value = path === 'vehicle.registration' ? registrationFor(field, elements[0], planned) : withSeniority(path, field, planned, quoteData);
     const signature = `${String(value)}`;
-    if (written.get(field.key) === signature) {
+    const before = written.get(field.key);
+    const emptied = before === signature && isEmptied(elements);
+    if ((before === signature && !emptied) || before === `${signature}${REWRITTEN}`) {
       results.set(field.key, { fieldKey: field.key, status: 'filled' });
       continue;
     }
@@ -49,7 +66,7 @@ export async function fillPlan(plan: FillPlan, analysis: FormAnalysis, written: 
       suggest: SUGGEST_PATHS.has(path),
     });
     results.set(field.key, result);
-    if (result.status === 'filled') written.set(field.key, signature);
+    if (result.status === 'filled') written.set(field.key, emptied ? `${signature}${REWRITTEN}` : signature);
   }
   return results;
 }

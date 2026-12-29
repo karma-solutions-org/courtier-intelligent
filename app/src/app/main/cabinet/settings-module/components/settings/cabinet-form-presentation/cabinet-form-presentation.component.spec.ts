@@ -30,68 +30,102 @@ function chooseFile(root: Awaited<ReturnType<typeof setup>>['root'], file: File)
 }
 
 describe('CabinetFormPresentationComponent', () => {
-  it('reprend les informations du cabinet ; « Enregistrer » attend une modification', async () => {
+  it('doit reprendre les informations du cabinet et attendre une modification pour permettre « Enregistrer »', async () => {
+    // étant donné
     const { root } = await setup();
+
+    // alors
     await expect.element(root.getByRole('textbox', { name: /^Nom du cabinet/ })).toHaveValue('Cabinet Martin');
     await expect.element(root.getByRole('textbox', { name: 'Numéro ORIAS' })).toHaveValue('12345678');
     await expect.element(root.getByRole('textbox', { name: 'Adresse' })).toHaveValue('');
     await expect.element(root.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
   });
 
-  it('enregistre les champs nettoyés (vide → null)', async () => {
+  it('doit enregistrer les champs nettoyés (vide → null) quand le courtier enregistre', async () => {
+    // étant donné
     const { root, saved } = await setup();
+
+    // quand
     await root.getByRole('textbox', { name: /^Nom du cabinet/ }).fill('  Cabinet Durand  ');
     await root.getByRole('textbox', { name: 'Téléphone' }).fill('   ');
     await root.getByRole('button', { name: 'Enregistrer' }).click();
+
+    // alors
     expect(saved).toEqual([{ name: 'Cabinet Durand', orias: '12345678', address: null, phone: null, email: null }]);
     await expect.element(root.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
   });
 
-  it('refuse un nom vide, un ORIAS hors 8 chiffres et un email invalide', async () => {
+  it('doit refuser un nom vide, un ORIAS hors 8 chiffres et un email invalide', async () => {
+    // étant donné
     const { root, saved } = await setup();
+
+    // quand
     await root.getByRole('textbox', { name: /^Nom du cabinet/ }).fill('');
     await root.getByRole('textbox', { name: 'Numéro ORIAS' }).fill('1234');
     await root.getByRole('textbox', { name: 'Email de contact' }).fill('pas-un-email');
     await root.getByRole('button', { name: 'Enregistrer' }).click();
+
+    // alors
     expect(saved).toEqual([]);
     await expect.element(root.getByText('Le nom est obligatoire')).toBeVisible();
     await expect.element(root.getByText('Le numéro ORIAS comporte 8 chiffres')).toBeVisible();
     await expect.element(root.getByText("L'email n'est pas valide")).toBeVisible();
   });
 
-  it("ne remplace pas une saisie en cours quand le cabinet est relu", async () => {
+  it("doit garder une saisie en cours quand le cabinet est relu", async () => {
+    // étant donné
     const { fixture, root } = await setup();
     await root.getByRole('textbox', { name: 'Adresse' }).fill('1 rue Neuve');
+
+    // quand
     fixture.componentRef.setInput('cabinet', { ...CABINET, name: 'Autre nom' });
     await fixture.whenStable();
+
+    // alors
     await expect.element(root.getByRole('textbox', { name: 'Adresse' })).toHaveValue('1 rue Neuve');
     await expect.element(root.getByRole('textbox', { name: /^Nom du cabinet/ })).toHaveValue('Cabinet Martin');
   });
 
   describe('logo', () => {
-    it('aperçu du logo enregistré', async () => {
+    it('doit afficher un aperçu du logo enregistré', async () => {
+      // étant donné
       const { root } = await setup({ cabinet: { ...CABINET, logoPath: 'https://cdn/logo.png' } });
+
+      // alors
       await expect.element(root.getByRole('img', { name: 'Logo du cabinet' })).toHaveAttribute('src', 'https://cdn/logo.png');
     });
 
-    it('transmet le fichier choisi, et vide le sélecteur pour pouvoir rechoisir le même', async () => {
+    it('doit transmettre le fichier choisi et vider le sélecteur pour pouvoir rechoisir le même', async () => {
+      // étant donné
       const { root, logos } = await setup();
       const file = new File(['png'], 'logo.png', { type: 'image/png' });
+
+      // quand
       const input = chooseFile(root, file);
+
+      // alors
       expect(logos).toEqual([file]);
       expect(input.value).toBe('');
     });
 
-    it('refuse un logo de plus de 2 Mo', async () => {
+    it('doit refuser un logo de plus de 2 Mo', async () => {
+      // étant donné
       const { fixture, root, logos } = await setup();
+
+      // quand
       chooseFile(root, new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'gros.png', { type: 'image/png' }));
       await fixture.whenStable();
+
+      // alors
       expect(logos).toEqual([]);
       await expect.element(root.getByText('Le logo dépasse 2 Mo.')).toBeVisible();
     });
 
-    it('bouton bloqué pendant un enregistrement', async () => {
+    it('doit bloquer le bouton pendant un enregistrement', async () => {
+      // étant donné
       const { root } = await setup({ isPending: true });
+
+      // alors
       await expect.element(root.getByRole('button', { name: 'Choisir un logo' })).toBeDisabled();
     });
   });

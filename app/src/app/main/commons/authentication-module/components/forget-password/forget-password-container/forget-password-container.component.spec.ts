@@ -23,19 +23,28 @@ describe('ForgetPasswordContainerComponent', () => {
     return { fixture, root: page.elementLocator(fixture.nativeElement) };
   }
 
-  it("repart d'un état propre et demande le lien de réinitialisation", async () => {
+  it("doit repartir d'un état propre et demander le lien de réinitialisation quand le courtier envoie son email", async () => {
+    // étant donné
     const { root } = await open();
     expect(store.resetStatus).toHaveBeenCalled();
 
+    // quand
     await root.getByRole('textbox', { name: /^Email/ }).fill('lea@b.fr');
     await root.getByRole('button', { name: 'Envoyer le lien' }).click();
+
+    // alors
     expect(store.sendPasswordReset).toHaveBeenCalledWith('lea@b.fr');
   });
 
-  it('affiche la confirmation du store', async () => {
+  it('doit afficher la confirmation quand le store signale le lien envoyé', async () => {
+    // étant donné
     const { fixture, root } = await open();
+
+    // quand
     store.resetEmailSent.set(true);
     await fixture.whenStable();
+
+    // alors
     await expect.element(root.getByRole('status')).toHaveTextContent('Si un compte existe pour cet email, un lien de réinitialisation vient de vous être envoyé.');
   });
 });

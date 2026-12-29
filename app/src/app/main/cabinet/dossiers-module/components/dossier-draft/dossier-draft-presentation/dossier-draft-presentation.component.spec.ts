@@ -44,31 +44,54 @@ describe('DossierDraftPresentationComponent', () => {
     tester = new DraftTester();
   });
 
-  describe('Mesure de la saisie', () => {
-    it('affiche le nombre de questions à remplir et, à part, les facultatives', async () => {
-      tester.setInputs({ questionCount: { asked: 12, optional: 4 } });
+  it('doit afficher le nombre de questions à remplir et, à part, les facultatives', async () => {
+    // étant donné
+    tester.setInputs({ questionCount: { asked: 12, optional: 4 } });
 
-      await expect.element(tester.root.getByText(/12 questions à remplir\s*· 4 facultatives/)).toBeVisible();
-    });
-
-    it("ne mentionne pas les facultatives quand il n'y en a pas", async () => {
-      tester.setInputs({ questionCount: { asked: 1, optional: 0 } });
-
-      await expect.element(tester.root.getByText('1 question à remplir')).toBeVisible();
-      await expect.element(tester.root.getByText(/facultative/)).not.toBeInTheDocument();
-    });
+    // alors
+    await expect.element(tester.root.getByText(/12 questions à remplir\s*· 4 facultatives/)).toBeVisible();
   });
 
-  describe('Dernière étape avec la section facultative', () => {
+  it("doit ne pas mentionner les facultatives quand il n'y en a pas", async () => {
+    // étant donné
+    tester.setInputs({ questionCount: { asked: 1, optional: 0 } });
+
+    // alors
+    await expect.element(tester.root.getByText('1 question à remplir')).toBeVisible();
+    await expect.element(tester.root.getByText(/facultative/)).not.toBeInTheDocument();
+  });
+
+  it('doit signaler les valeurs lues à confirmer, et ouvrir les documents quand le courtier clique « Vérifier »', async () => {
+    // étant donné
+    const views: string[] = [];
+    tester.fixture.componentInstance.viewChanged.subscribe((view) => views.push(view));
+    tester.setInputs({ toConfirmCount: 3 });
+    await expect.element(tester.root.getByText('3 valeurs lues dans les documents sont à confirmer.')).toBeVisible();
+
+    // quand
+    await tester.root.getByRole('button', { name: 'Vérifier' }).click();
+
+    // alors
+    expect(views).toEqual(['documents']);
+  });
+
+  it("doit ne rien signaler quand aucune valeur n'est à confirmer", async () => {
+    // alors
+    await expect.element(tester.root.getByText(/à confirmer/)).not.toBeInTheDocument();
+  });
+
+  describe('étant donné la dernière étape suivie de la section facultative', () => {
     beforeEach(() =>
       tester.setInputs({ sectionIndex: 1, sectionCount: 2, isLastSection: true, currentSection: [LAST, OPTIONAL] }),
     );
 
-    it('compte les étapes sans la section facultative', async () => {
+    it('doit compter les étapes sans la section facultative', async () => {
+      // alors
       await expect.element(tester.root.getByText(/Section 2 sur\s+2/)).toBeVisible();
     });
 
-    it('affiche la section facultative repliée sous la dernière étape', async () => {
+    it('doit afficher la section facultative repliée sous la dernière étape', async () => {
+      // alors
       await expect.element(tester.root.getByRole('heading', { name: 'Véhicule' })).toBeVisible();
       await expect
         .element(tester.root.getByRole('button', { name: /Informations complémentaires \(facultatif\)/ }))
@@ -76,9 +99,11 @@ describe('DossierDraftPresentationComponent', () => {
       await expect.element(tester.root.getByRole('textbox', { name: 'Pays de naissance' })).not.toBeInTheDocument();
     });
 
-    it('« Terminer le dossier » se clique sans ouvrir la section facultative', async () => {
+    it('doit demander la suite sans ouvrir la section facultative quand le courtier clique « Terminer le dossier »', async () => {
+      // quand
       await tester.root.getByRole('button', { name: 'Terminer le dossier' }).click();
 
+      // alors
       expect(tester.nextCount).toBe(1);
     });
   });

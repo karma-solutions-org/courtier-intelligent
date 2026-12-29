@@ -45,14 +45,19 @@ async function setup(inputs: Record<string, unknown>) {
 }
 
 describe('ProposalTabPresentationComponent', () => {
-  it("sans dossier : rien n'est affiché", async () => {
+  it("doit ne rien afficher sans dossier", async () => {
+    // étant donné
     const { text } = await setup({ dossier: null });
+
+    // alors
     expect(text().trim()).toBe('');
   });
 
-  it('résume l’offre retenue : primes, franchises, garanties incluses avec plafond, justification', async () => {
+  it('doit résumer l’offre retenue : primes, franchises, garanties incluses avec plafond, justification', async () => {
+    // étant donné
     const { text } = await setup({ dossier: dossier(), chosenOffer: OFFER });
 
+    // alors
     expect(text()).toContain('Offre retenue : Alpha');
     expect(text()).toMatch(/Prime annuelle ?612 €/);
     expect(text()).not.toContain('Prime mensuelle');
@@ -63,72 +68,102 @@ describe('ProposalTabPresentationComponent', () => {
     expect(text()).toMatch(/Justification ?Meilleur prix/);
   });
 
-  it('offre figée (copie au moment du choix et de l’envoi) : le signale', async () => {
+  it('doit signaler une offre figée (copie au moment du choix et de l’envoi)', async () => {
+    // étant donné
     const snapshot = { ...OFFER, insurerName: 'Alpha' } as unknown as OfferSnapshot;
     const { text } = await setup({
       dossier: dossier({ proposal: { offerSnapshot: snapshot, sentTo: 'a@b.fr', sentAt: at('2026-11-02T10:00:00') } as Dossier['proposal'] }),
       chosenOffer: snapshot,
     });
+
+    // alors
     expect(text()).toContain("Offre figée au moment du choix et de l'envoi.");
   });
 
-  it('offre introuvable, ou à refaire (dossier modifié depuis le tarif)', async () => {
+  it("doit signaler une offre retenue introuvable", async () => {
+    // étant donné
     const missing = await setup({ dossier: dossier(), chosenOffer: null });
-    expect(missing.text()).toContain("L'offre retenue est introuvable.");
 
-    TestBed.resetTestingModule();
+    // alors
+    expect(missing.text()).toContain("L'offre retenue est introuvable.");
+  });
+
+  it('doit demander de relancer la tarification quand l’offre est à refaire (dossier modifié depuis le tarif)', async () => {
+    // étant donné
     const stale = await setup({ dossier: dossier(), chosenOffer: OFFER, chosenOfferStale: true });
+
+    // alors
     expect(stale.text()).toContain('relancez la tarification');
   });
 
-  describe('envoi', () => {
-    it('destinataire proposé modifiable ; email valide exigé ; message facultatif', async () => {
+  describe('étant donné une offre retenue à envoyer', () => {
+    it('doit proposer un destinataire modifiable, exiger un email valide et transmettre le message facultatif quand le courtier envoie', async () => {
+      // étant donné
       const { root, events } = await setup({ dossier: dossier(), chosenOffer: OFFER, canSend: true, defaultRecipient: 'client@mail.fr' });
       const recipient = root.getByRole('textbox', { name: 'Email du destinataire' });
       const send = root.getByRole('button', { name: 'Envoyer la proposition' });
 
+      // alors
       await expect.element(recipient).toHaveValue('client@mail.fr');
+
+      // quand
       await recipient.fill('pas-un-email');
+
+      // alors
       await expect.element(send).toBeDisabled();
 
+      // quand
       await recipient.fill('  autre@mail.fr ');
       await root.getByRole('textbox', { name: 'Message personnalisé (facultatif)' }).fill('  Bonjour, voici notre proposition.  ');
       await send.click();
 
+      // alors
       expect(events).toEqual([{ to: 'autre@mail.fr', message: 'Bonjour, voici notre proposition.' }]);
     });
 
-    it('sans droit d’envoi : pas de formulaire', async () => {
+    it('doit ne pas afficher de formulaire sans droit d’envoi', async () => {
+      // étant donné
       const { el } = await setup({ dossier: dossier(), chosenOffer: OFFER, canSend: false });
+
+      // alors
       expect(el.querySelector('input[type="email"]')).toBeNull();
     });
 
-    it('pendant un envoi : bouton désactivé', async () => {
+    it('doit désactiver le bouton pendant un envoi', async () => {
+      // étant donné
       const { root } = await setup({ dossier: dossier(), chosenOffer: OFFER, canSend: true, defaultRecipient: 'c@m.fr', busy: true });
+
+      // alors
       await expect.element(root.getByRole('button', { name: 'Envoyer la proposition' })).toBeDisabled();
     });
   });
 
-  describe('proposition envoyée', () => {
+  describe('étant donné une proposition envoyée', () => {
     const sent = () =>
       dossier({
         status: 'proposition_envoyee',
         proposal: { sentTo: 'client@mail.fr', sentAt: at('2026-11-02T10:30:00') } as Dossier['proposal'],
       });
 
-    it("rappelle l'envoi, propose de renvoyer et d'enregistrer la réponse du client", async () => {
+    it("doit rappeler l'envoi, proposer de renvoyer et transmettre la réponse du client quand le courtier l'enregistre", async () => {
+      // étant donné
       const { root, text, events } = await setup({ dossier: sent(), chosenOffer: OFFER, canSend: true, defaultRecipient: 'client@mail.fr' });
 
+      // alors
       expect(text()).toMatch(/Proposition envoyée le 2 nov\. 2026, 10:30 à client@mail\.fr/);
       await expect.element(root.getByRole('button', { name: 'Renvoyer' })).toBeVisible();
 
+      // quand
       await root.getByRole('button', { name: 'Souscrit' }).click();
       await root.getByRole('button', { name: 'Refusé' }).click();
+
+      // alors
       expect(events).toEqual(['souscrit', 'refuse']);
     });
   });
 
-  it('issue enregistrée : contrat, date d’effet et date d’enregistrement', async () => {
+  it('doit afficher l’issue enregistrée : contrat, date d’effet et date d’enregistrement', async () => {
+    // étant donné
     const { el, text } = await setup({
       dossier: dossier({
         status: 'souscrit',
@@ -137,6 +172,7 @@ describe('ProposalTabPresentationComponent', () => {
       chosenOffer: OFFER,
     });
 
+    // alors
     expect(el.querySelector('.outcome')?.getAttribute('data-status')).toBe('souscrit');
     expect(text()).toContain('Contrat souscrit');
     expect(text()).toContain('N° de contrat : CT-77');
