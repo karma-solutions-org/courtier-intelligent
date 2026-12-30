@@ -111,6 +111,15 @@ export function toAiMessage(error: unknown): string {
   return MESSAGES.aiUnavailable;
 }
 
+/**
+ * Attente avant de refaire une connexion tombée dans la même seconde que celle de l'app : l'heure de connexion d'un
+ * jeton (`auth_time`) est en secondes, la suivante est donc forcément différente.
+ */
+const NEXT_AUTH_TIME_MS = 1_100;
+
+/** Refus de `sessions-ouvrirExtension` : ce jeton a la même heure de connexion que celui de l'app. */
+const isSameSecondRefusal = (error: unknown): boolean => (error as { details?: { reason?: string } } | null)?.details?.reason === 'retry';
+
 const toExtensionUser = (user: AuthedUser): ExtensionUser => ({
   uid: user.uid,
   email: user.email,
@@ -130,6 +139,10 @@ export function createAuthController(ports: { auth: AuthPort; backend: BackendPo
   let notice: string | null = null;
   /** Dernier état connu : une connexion qui disparaît sans déconnexion volontaire est une session perdue, à signaler. */
   let known: 'unknown' | 'signed_in' | 'signed_out' = 'unknown';
+  /** Connexions en cours : Firebase a déjà un utilisateur, mais le serveur n'a pas encore enregistré sa session. */
+  let pendingSignIns = 0;
+  /** Nombre de connexions commencées : une vérification plus ancienne que la dernière ne conclut rien sur elle. */
+  let signIns = 0;
 
   const publish = (state: AuthState): AuthState => {
     known = state.status;
@@ -144,20 +157,51 @@ export function createAuthController(ports: { auth: AuthPort; backend: BackendPo
   /** L'utilisateur est « utilisable » s'il a un cabinet (les claims sont posés par le serveur). */
   const isMember = (user: AuthedUser | null): user is AuthedUser => !!user && !!user.cabinetId;
 
-  /** Suite commune des connexions (mot de passe ou jeton) : cabinet obligatoire, puis ouverture de la session d'extension. */
-  const finishSignIn = async (user: AuthedUser): Promise<AuthState> => {
-    if (!isMember(user)) {
-      await ports.auth.signOut().catch(() => undefined);
-      throw new UserFacingError(MESSAGES.noCabinet);
-    }
+  /** Une connexion Firebase, puis l'enregistrement de la session d'extension ; refusée, le compte est déconnecté. */
+  const openSession = async (authenticate: () => Promise<AuthedUser>): Promise<AuthedUser> => {
+    const user = await authenticate();
     try {
+      if (!isMember(user)) throw new UserFacingError(MESSAGES.noCabinet);
       await ports.backend.openExtensionSession();
+      return user;
     } catch (error) {
       await ports.auth.signOut().catch(() => undefined);
+      throw error;
+    }
+  };
+
+  /**
+   * Suite commune des connexions (mot de passe ou jeton) : cabinet obligatoire, puis ouverture de la session
+   * d'extension. L'app transmet son jeton dès qu'elle est connectée, souvent dans la même seconde : le serveur refuse
+   * alors l'extension (les deux connexions seraient indiscernables), qui se reconnecte une fois, à la seconde suivante.
+   */
+  const connect = async (authenticate: () => Promise<AuthedUser>): Promise<AuthState> => {
+    signIns++;
+    pendingSignIns++;
+    let user: AuthedUser;
+    try {
+      user = await openSession(authenticate).catch(async error => {
+        if (!isSameSecondRefusal(error)) throw error;
+        await new Promise(resolve => setTimeout(resolve, NEXT_AUTH_TIME_MS));
+        return openSession(authenticate);
+      });
+    } catch (error) {
       throw new UserFacingError(toUserMessage(error));
+    } finally {
+      pendingSignIns--;
     }
     notice = null;
     return publish({ status: 'signed_in', user: toExtensionUser(user) });
+  };
+
+  const getState = async (): Promise<AuthState> => {
+    const user = await ports.auth.currentUser();
+    // Connexion en cours : pas encore connecté tant que le serveur ne l'a pas acceptée.
+    if (!pendingSignIns && isMember(user)) {
+      known = 'signed_in';
+      return { status: 'signed_in', user: toExtensionUser(user) };
+    }
+    return { status: 'signed_out', notice };
   };
 
   return {
@@ -166,24 +210,11 @@ export function createAuthController(ports: { auth: AuthPort; backend: BackendPo
       return () => listeners.delete(listener);
     },
 
-    async getState(): Promise<AuthState> {
-      const user = await ports.auth.currentUser();
-      if (isMember(user)) {
-        known = 'signed_in';
-        return { status: 'signed_in', user: toExtensionUser(user) };
-      }
-      return { status: 'signed_out', notice };
-    },
+    getState,
 
     /** Connexion du courtier : lève une `UserFacingError` si elle est refusée (le compte est alors déconnecté). */
     async signIn(email: string, password: string): Promise<AuthState> {
-      let user: AuthedUser;
-      try {
-        user = await ports.auth.signIn(email.trim(), password);
-      } catch (error) {
-        throw new UserFacingError(toUserMessage(error));
-      }
-      return finishSignIn(user);
+      return connect(() => ports.auth.signIn(email.trim(), password));
     },
 
     /**
@@ -191,13 +222,7 @@ export function createAuthController(ports: { auth: AuthPort; backend: BackendPo
      * Mêmes règles que `signIn` ensuite (cabinet, session de l'app, appareil).
      */
     async signInWithToken(token: string): Promise<AuthState> {
-      let user: AuthedUser;
-      try {
-        user = await ports.auth.signInWithToken(token);
-      } catch (error) {
-        throw new UserFacingError(toUserMessage(error));
-      }
-      return finishSignIn(user);
+      return connect(() => ports.auth.signInWithToken(token));
     },
 
     async signOut(): Promise<AuthState> {
@@ -209,15 +234,20 @@ export function createAuthController(ports: { auth: AuthPort; backend: BackendPo
 
     /**
      * Vérifie que la session de l'appareil est toujours ouverte. À appeler à chaque réveil du service worker,
-     * périodiquement, et quand la fiche du membre change. Une erreur réseau ne déconnecte pas.
+     * périodiquement, et quand la fiche du membre change. Une erreur réseau ne déconnecte pas, et une connexion en
+     * cours n'est pas jugée : sa session n'est pas encore enregistrée, elle passerait pour coupée.
      */
     async verify(): Promise<AuthState> {
+      const startedAt = signIns;
+      const isOutdated = () => pendingSignIns > 0 || signIns !== startedAt;
       const user = await ports.auth.currentUser().catch(() => null);
+      if (isOutdated()) return getState();
       if (!isMember(user)) {
         // Jeton révoqué (membre désactivé, compte supprimé) ou jamais connecté.
         return known === 'signed_in' ? publish(signedOut(MESSAGES.sessionClosed)) : signedOut(notice);
       }
       const session = await ports.sessions.read(user);
+      if (isOutdated()) return getState();
       if (session.kind === 'unknown') {
         return { status: 'signed_in', user: toExtensionUser(user) };
       }

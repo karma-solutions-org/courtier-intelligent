@@ -46,5 +46,6 @@ Une décision énonce le choix et ses raisons, pas ce qu'un autre fichier contie
 | D-08 | [Le chat de la page d'accueil agit par les fonctions du projet, après confirmation](D-08-chat-par-fonctions-existantes.md)                | Acceptée | front, backend            |
 | D-09 | [Le cabinet choisit ses extranets par produit ; aucun choix veut dire aucun](D-09-extranets-par-produit.md)                               | Acceptée | tous                      |
 | D-10 | [L'Habitation démarre avec un questionnaire provisoire, sans assureur réel activé](D-10-habitation-questionnaire-provisoire.md)           | Acceptée | tous                      |
+| D-11 | [Le serveur propose les actions du chat, l'app les exécute ; une conversation est gardée 3 mois](D-11-chat-propose-app-execute.md)        | Acceptée | front, backend            |
 
 <!-- index:end -->

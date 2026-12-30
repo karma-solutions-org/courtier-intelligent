@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AuthedUser,
   AuthPort,
@@ -197,6 +197,95 @@ describe('createAuthController', () => {
       // alors
       await expect(connexion).rejects.toThrow(MESSAGES.autoConnectExpired);
       expect(t.backend.openExtensionSession).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('étant donné une extension connectée dans la même seconde que l’app (même auth_time : le serveur refuse)', () => {
+    const sameSecond = { code: 'functions/failed-precondition', message: 'Réessayez dans quelques secondes.', details: { reason: 'retry' } };
+    let t: ReturnType<typeof setup>;
+    beforeEach(() => {
+      vi.useFakeTimers();
+      t = setup();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it.each([
+      ['le jeton de l’app', 'signInWithToken' as const, (c: typeof t.controller) => c.signInWithToken('jeton-app')],
+      ['e-mail et mot de passe', 'signIn' as const, (c: typeof t.controller) => c.signIn('jean@cabinet.fr', 'secret')],
+    ])('doit se reconnecter avec %s à la seconde suivante, sans rien demander au courtier', async (_, port, connect) => {
+      // étant donné
+      vi.mocked(t.backend.openExtensionSession).mockRejectedValueOnce(sameSecond);
+
+      // quand
+      const connexion = connect(t.controller);
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      // alors
+      expect(t.auth[port]).toHaveBeenCalledOnce(); // toujours la même seconde, peut-être
+      expect(t.auth.signOut).toHaveBeenCalledOnce(); // le jeton indiscernable de celui de l'app n'est pas gardé
+      await vi.advanceTimersByTimeAsync(100);
+      expect(await connexion).toMatchObject({ status: 'signed_in', user: { uid: 'u1' } });
+      expect(t.auth[port]).toHaveBeenCalledTimes(2);
+      expect(t.changes).toEqual(['signed_in']);
+    });
+
+    it('doit ne se reconnecter qu’une fois, puis afficher le message du serveur', async () => {
+      // étant donné
+      t.state.openError = sameSecond;
+
+      // quand
+      const connexion = expect(t.controller.signInWithToken('jeton-app')).rejects.toThrow('Réessayez dans quelques secondes.');
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      // alors
+      await connexion;
+      expect(t.auth.signInWithToken).toHaveBeenCalledTimes(2);
+      expect(await t.controller.getState()).toEqual({ status: 'signed_out', notice: null });
+    });
+  });
+
+  describe('étant donné une vérification de la session pendant une connexion (réveil du service worker, side panel ouvert)', () => {
+    let t: ReturnType<typeof setup>;
+    beforeEach(() => {
+      t = setup();
+      t.state.session = { kind: 'open', extensionAuthTime: null }; // la connexion n'est pas encore enregistrée
+    });
+
+    it('doit ne pas couper la connexion en cours, ni la dire déjà établie', async () => {
+      // étant donné
+      let accept = (): void => undefined;
+      vi.mocked(t.backend.openExtensionSession).mockReturnValueOnce(new Promise(resolve => (accept = () => resolve())));
+      const connexion = t.controller.signInWithToken('jeton-app');
+      await vi.waitFor(() => expect(t.backend.openExtensionSession).toHaveBeenCalled());
+
+      // quand
+      const state = await t.controller.verify();
+
+      // alors
+      expect(state).toEqual({ status: 'signed_out', notice: null });
+      expect(t.auth.signOut).not.toHaveBeenCalled();
+      accept();
+      expect(await connexion).toMatchObject({ status: 'signed_in' });
+      expect(await t.controller.getState()).toMatchObject({ status: 'signed_in' });
+    });
+
+    it('doit ne pas couper une connexion aboutie pendant la lecture de la session', async () => {
+      // étant donné
+      t.state.user = { ...courtier, authTime: 1 };
+      let answer = (_: SessionRead): void => undefined;
+      vi.mocked(t.sessions.read).mockReturnValueOnce(new Promise(resolve => (answer = resolve)));
+      const verification = t.controller.verify();
+      await vi.waitFor(() => expect(t.sessions.read).toHaveBeenCalled());
+
+      // quand
+      await t.controller.signInWithToken('jeton-app');
+      answer({ kind: 'open', extensionAuthTime: null });
+
+      // alors
+      expect(await verification).toMatchObject({ status: 'signed_in' });
+      expect(t.auth.signOut).not.toHaveBeenCalled();
     });
   });
 
