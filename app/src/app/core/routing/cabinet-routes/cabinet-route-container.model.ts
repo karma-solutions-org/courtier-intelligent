@@ -14,4 +14,6 @@ export class CabinetRouteContainerModel {
   /** Clients et dossiers supprimés, restaurables (admin). */
   static readonly TRASH_ROUTE = { path: 'corbeille', url: '/espace/corbeille' };
   static readonly SETTINGS_ROUTE = { path: 'parametres', url: '/espace/parametres' };
+  /** Paramètres ouverts sur « Assureurs et produits » (`tab` : rang de l'onglet, voir TabQueryParamDirective). */
+  static readonly SETTINGS_CATALOG_ROUTE = { url: '/espace/parametres', queryParams: { tab: 2 } };
 }

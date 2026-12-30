@@ -1,0 +1,10 @@
+<div class="alert" role="alert">
+  <mat-icon aria-hidden="true">warning</mat-icon>
+  <p>
+    <strong>{{ text.title(product()) }}</strong>
+    {{ isAdmin() ? text.admin : text.member }}
+  </p>
+  @if (isAdmin()) {
+    <a mat-flat-button [routerLink]="settings.url" [queryParams]="settings.queryParams">{{ text.settings }}</a>
+  }
+</div>

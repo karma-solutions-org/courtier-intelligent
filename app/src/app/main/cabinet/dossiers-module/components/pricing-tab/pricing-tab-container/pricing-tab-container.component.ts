@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { CanonicalData, questionsOf } from '@shared';
 import { openConfirmDialog } from '../../../../../../core/components/confirm-dialog/util/confirm-dialog.util';
+import { AuthStore } from '../../../../../commons/authentication-module/store/auth.store';
 import { ExtensionStore } from '../../../../../commons/extension-module/store/extension.store';
 import { AddInsurersInput, DossierStore } from '../../../store/dossier.store';
 import {
@@ -30,6 +31,8 @@ export class PricingTabContainerComponent {
   protected readonly store = inject(PricingStore);
   protected readonly dossierStore = inject(DossierStore);
   protected readonly extension = inject(ExtensionStore);
+  private readonly _auth = inject(AuthStore);
+  protected readonly isAdmin = computed(() => this._auth.role() === 'admin');
   private readonly _snackBar = inject(MatSnackBar);
   private readonly _dialog = inject(MatDialog);
 
@@ -86,7 +89,7 @@ export class PricingTabContainerComponent {
   }
 
   /** Saisie (ou correction) de l'offre à la main : l'offre est enregistrée à la fermeture du dialogue. */
-  protected async openManualEntry(card: PricingCard): Promise<void> {
+  protected async openManualEntry(card: Pick<PricingCard, 'insurer' | 'offer'>): Promise<void> {
     const dialog = this._dialog.open<ManualOfferDialogPresentationComponent, ManualOfferDialogData, ManualOfferSubmission>(
       ManualOfferDialogPresentationComponent,
       {

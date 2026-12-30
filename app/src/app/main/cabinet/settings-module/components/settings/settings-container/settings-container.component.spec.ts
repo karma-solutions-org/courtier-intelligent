@@ -20,7 +20,6 @@ const CABINET = {
   name: 'Cabinet Martin',
   limits: { maxUtilisateurs: 5, resetsAppareilParMois: 4, maxAppareilsParUtilisateur: 2 },
   enabledProducts: ['auto'],
-  enabledInsurers: ['alpha'],
   autoSubmitInsurers: ['alpha'],
 } as unknown as Cabinet;
 
@@ -33,6 +32,7 @@ function fakeStore() {
     invitations: signal([]),
     deviceResetsUsed: signal(1),
     products: signal([]),
+    insurersByProduct: signal({ auto: ['alpha'] }),
     insurers: signal([]),
     auditLog: signal([]),
     auditLogHasMore: signal(false),
@@ -181,7 +181,7 @@ describe('SettingsContainerComponent', () => {
     // alors
     const catalog = panel(CatalogPanelPresentationComponent);
     expect(catalog.enabledProducts()).toEqual(['auto']);
-    expect(catalog.enabledInsurers()).toEqual(['alpha']);
+    expect(catalog.insurersByProduct()).toEqual({ auto: ['alpha'] });
     expect(catalog.autoSubmitInsurers()).toEqual(['alpha']);
   });
 

@@ -13,6 +13,7 @@ import {
   AuditLogEntry,
   Cabinet,
   CabinetRole,
+  enabledInsurersFor,
   Insurer,
   Invitation,
   Member,
@@ -66,7 +67,11 @@ export const SettingsStore = signalStore(
     successMessage: null,
   }),
   withRequestStatus(),
-  withComputed(({ cabinet }) => ({
+  withComputed(({ cabinet, products }) => ({
+    /** Extranets cochés pour chaque produit du catalogue (D-09), ancienne liste unique du cabinet comprise pour l'Auto. */
+    insurersByProduct: computed<Record<string, string[]>>(() =>
+      Object.fromEntries(products().map(({ id }) => [id, enabledInsurersFor(cabinet(), id)])),
+    ),
     /** Réinitialisations d'appareil consommées ce mois-ci (le quota repart à zéro chaque mois, comme côté serveur). */
     deviceResetsUsed: computed(() => {
       const resets = cabinet()?.deviceResets;

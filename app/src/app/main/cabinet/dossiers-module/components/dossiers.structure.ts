@@ -53,7 +53,8 @@ export const DOSSIERS_STRUCTURE = {
     extranetsTitle: 'Sur quels extranets tarifer ?',
     extranetsHint:
       'Cochez les extranets à utiliser pour ce dossier : le questionnaire ne posera que les questions utiles à ces extranets.',
-    noExtranet: "Aucun extranet n'est disponible pour ce produit. Un administrateur peut en activer dans Paramètres.",
+    noExtranet: "Aucun extranet n'est disponible pour ce produit.",
+    extranetsLater: 'Vous pouvez continuer à remplir le dossier : seule la tarification attend.',
     extranetsRequired: 'Choisissez au moins un extranet pour continuer.',
     validateExtranets: 'Valider mon choix',
     toExtranets: 'Extranets',

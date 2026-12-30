@@ -38,7 +38,7 @@
         [products]="store.products()"
         [insurers]="store.insurers()"
         [enabledProducts]="store.cabinet()?.enabledProducts ?? []"
-        [enabledInsurers]="store.cabinet()?.enabledInsurers ?? []"
+        [insurersByProduct]="store.insurersByProduct()"
         [autoSubmitInsurers]="store.cabinet()?.autoSubmitInsurers ?? []"
         [isPending]="store.isPending()"
         (saved)="store.saveCatalogChoices($event)"

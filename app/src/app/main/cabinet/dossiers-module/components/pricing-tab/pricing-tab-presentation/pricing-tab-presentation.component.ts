@@ -1,16 +1,18 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { CanonicalData, Question } from '@shared';
+import { CanonicalData, Insurer, Question } from '@shared';
 import { PricingCard, PricingSummary } from '../../../store/pricing.store';
+import { NoExtranetAlertPresentationComponent } from '../../no-extranet-alert/no-extranet-alert-presentation/no-extranet-alert-presentation.component';
 import { QuoteCardPresentationComponent } from '../../quote-card/quote-card-presentation/quote-card-presentation.component';
 import { PRICING_TAB_STRUCTURE } from '../pricing-tab.structure';
 
 /** Onglet Tarification : bandeaux d'état, puis une carte par assureur avec le statut de son job. */
 @Component({
   selector: 'app-pricing-tab-presentation',
-  imports: [MatButtonModule, MatIconModule, MatProgressBarModule, QuoteCardPresentationComponent],
+  imports: [MatButtonModule, MatIconModule, MatMenuModule, MatProgressBarModule, NoExtranetAlertPresentationComponent, QuoteCardPresentationComponent],
   templateUrl: './pricing-tab-presentation.component.html',
   styleUrl: './pricing-tab-presentation.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -28,12 +30,17 @@ export class PricingTabPresentationComponent {
   readonly busyIds = input<string[]>([]);
   readonly questions = input<Question[]>([]);
   readonly answers = input<CanonicalData>({});
-  /** Le cabinet a des assureurs actifs (sinon : message d'aide). */
+  /** Produit sans extranet coché par le cabinet : alerte, avec un lien vers les paramètres pour un admin. */
+  readonly productWithoutInsurer = input<string | null>(null);
+  readonly isAdmin = input(false);
+  /** Le catalogue des assureurs est lu : sans carte, un message d'aide s'affiche. */
   readonly hasInsurers = input(false);
   /** Dossier en tarification avec des assureurs proposés pas encore choisis : « Ajouter un assureur ». */
   readonly canAddInsurer = input(false);
   /** Ajout d'assureurs en cours : le bouton reste grisé. */
   readonly addingInsurer = input(false);
+  /** Assureurs sans carte qui traitent le produit : leur devis se saisit à la main. */
+  readonly manualInsurers = input<Insurer[]>([]);
   /** Assureurs que « Tarifer sur tous les extranets » lancerait (0 : bouton masqué). */
   readonly launchableCount = input(0);
   readonly launchingAll = input(false);
@@ -46,6 +53,8 @@ export class PricingTabPresentationComponent {
   readonly answered = output<{ card: PricingCard; answers: CanonicalData }>();
   /** Saisie (ou correction) de l'offre à la main. */
   readonly manualEntry = output<PricingCard>();
+  /** Saisie à la main du devis d'un assureur sans carte. */
+  readonly otherInsurerEntry = output<Insurer>();
   /** Validation du tarif lu par l'extension. */
   readonly validate = output<PricingCard>();
   readonly addInsurer = output<void>();
@@ -57,6 +66,11 @@ export class PricingTabPresentationComponent {
   protected readonly showLaunchAll = computed(
     () => this.canPrice() && !this.extensionMissing() && this.launchableCount() >= 2,
   );
+
+  /** L'alerte n'a plus d'objet une fois la tarification terminée (décision, proposition, sans suite…). */
+  protected readonly alertProduct = computed(() => (this.canPrice() || this.awaitingCoverage() ? this.productWithoutInsurer() : null));
+
+  protected readonly showOtherInsurer = computed(() => this.canPrice() && this.loaded() && this.manualInsurers().length > 0);
 
   /** Détail de l'avancement : seulement les compteurs non nuls. */
   protected readonly summaryDetails = computed(() => {

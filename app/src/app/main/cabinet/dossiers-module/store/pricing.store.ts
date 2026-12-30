@@ -13,6 +13,7 @@ import {
   canLaunchQuoteJob,
   CanonicalData,
   Insurer,
+  enabledInsurersFor,
   insurersForProduct,
   isOfferToReview,
   ManualOfferInput,
@@ -20,6 +21,7 @@ import {
   PRICING_DOSSIER_STATUSES,
   quoteDocumentsFolder,
   QuoteJob,
+  supportsProduct,
 } from '@shared';
 import {
   catchError,
@@ -54,13 +56,16 @@ export interface PricingCard {
   insurer: Insurer;
   job: QuoteJob | null;
   offer: Offer | null;
+  /** Extranet coché par le cabinet pour ce produit (D-09) : sinon, seule la saisie à la main reste possible. */
+  enabled: boolean;
 }
 
 /**
  * La carte peut être (re)lancée : pas encore lancée, échouée ou annulée ; ou tarif obtenu mais périmé (données du
- * dossier modifiées depuis) et aucune tarification en cours.
+ * dossier modifiées depuis) et aucune tarification en cours. Jamais chez un extranet décoché (le serveur refuserait).
  */
-export function canLaunchCard({ job, offer }: Pick<PricingCard, 'job' | 'offer'>): boolean {
+export function canLaunchCard({ job, offer, enabled }: Pick<PricingCard, 'job' | 'offer' | 'enabled'>): boolean {
+  if (!enabled) return false;
   if (offer) return !!offer.stale && (!job || !ACTIVE_QUOTE_JOB_STATUSES.includes(job.status));
   return canLaunchQuoteJob(job);
 }
@@ -146,17 +151,32 @@ export const PricingStore = signalStore(
     (store, dossierStore = inject(DossierStore), cabinetStatus = inject(CabinetStatusStore)) => ({
       cards: computed<PricingCard[]>(() => {
         const productId = dossierStore.dossier()?.productId ?? '';
-        // Les extranets choisis pour le dossier, à défaut ceux du cabinet.
+        // Les extranets choisis pour le dossier, à défaut ceux cochés par le cabinet pour ce produit (D-09).
         const chosen = dossierStore.dossier()?.insurerIds ?? [];
-        const enabled = chosen.length ? chosen : (cabinetStatus.cabinet()?.enabledInsurers ?? []);
-        return insurersForProduct(dossierStore.insurers(), productId, enabled).map((insurer) => ({
+        const enabled = enabledInsurersFor(cabinetStatus.cabinet(), productId);
+        const proposed = chosen.length ? chosen : enabled;
+        // Décoché depuis : une tarification en cours va jusqu'au bout, et un tarif obtenu reste visible.
+        const started = [
+          ...store.jobs().filter((job) => job.status === 'captured' || ACTIVE_QUOTE_JOB_STATUSES.includes(job.status)),
+          ...store.offers(),
+        ].map((item) => item.id);
+        return insurersForProduct(dossierStore.insurers(), productId, [...proposed, ...started]).map((insurer) => ({
           insurer,
           job: store.jobs().find((j) => j.id === insurer.id) ?? null,
           offer: store.offers().find((o) => o.id === insurer.id) ?? null,
+          enabled: enabled.includes(insurer.id),
         }));
       }),
     }),
   ),
+  withComputed((store, dossierStore = inject(DossierStore)) => ({
+    /** Assureurs sans carte qui traitent le produit, cochés ou non : leur devis se saisit à la main (D-09). */
+    manualInsurers: computed<Insurer[]>(() => {
+      const shown = new Set(store.cards().map((card) => card.insurer.id));
+      const productId = dossierStore.dossier()?.productId ?? '';
+      return dossierStore.insurers().filter((insurer) => supportsProduct(insurer, productId) && !shown.has(insurer.id));
+    }),
+  })),
   withComputed((store) => ({
     /** Cartes que « Tarifer sur tous les extranets » lancerait : à (re)lancer, avec un extranet, sans action en cours. */
     launchable: computed(() =>

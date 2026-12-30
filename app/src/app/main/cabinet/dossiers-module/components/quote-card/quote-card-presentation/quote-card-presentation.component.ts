@@ -36,6 +36,7 @@ const TEXT = {
   cancelled: PRICING_CANCELLED_TEXT,
   cancel: 'Annuler la tarification',
   stale: 'Les informations du dossier ont changé depuis ce tarif : relancez la tarification pour une offre à jour.',
+  notEnabled: "Extranet non coché pour ce produit dans les paramètres du cabinet : saisissez son devis à la main.",
   attempt: 'tentative',
   step: 'Étape',
   of: 'sur',
@@ -86,6 +87,12 @@ export class QuoteCardPresentationComponent {
   protected readonly active = computed(() => {
     const status = this.card().job?.status;
     return !!status && ACTIVE_QUOTE_JOB_STATUSES.includes(status) && (!this.card().offer || !!this.card().offer?.stale);
+  });
+
+  /** Extranet décoché par le cabinet (D-09) : l'extension ne peut pas y être lancée. Sans objet si un tarif à jour est là. */
+  protected readonly notEnabled = computed(() => {
+    const { enabled, offer } = this.card();
+    return !enabled && !this.active() && (!offer || !!offer.stale);
   });
 
   protected readonly statusLabel = computed(() => {

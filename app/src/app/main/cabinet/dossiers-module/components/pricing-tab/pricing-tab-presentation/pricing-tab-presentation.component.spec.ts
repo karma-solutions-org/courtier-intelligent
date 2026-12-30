@@ -1,11 +1,12 @@
 ﻿import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { page } from 'vitest/browser';
+import { Insurer } from '@shared';
 import { PricingSummary } from '../../../store/pricing.store';
 import { PricingTabPresentationComponent } from './pricing-tab-presentation.component';
 
 /** « Tarifer sur tous les extranets » (phase 3) : le bouton et le bandeau d'avancement. */
-function render(inputs: { canPrice?: boolean; extensionMissing?: boolean; launchableCount?: number; launchingAll?: boolean; summary?: PricingSummary | null }) {
+function render(inputs: { canPrice?: boolean; extensionMissing?: boolean; launchableCount?: number; launchingAll?: boolean; summary?: PricingSummary | null; manualInsurers?: Insurer[]; productWithoutInsurer?: string | null; awaitingCoverage?: boolean }) {
   TestBed.configureTestingModule({ providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }] });
   const fixture = TestBed.createComponent(PricingTabPresentationComponent);
   fixture.componentRef.setInput('loaded', true);
@@ -13,6 +14,9 @@ function render(inputs: { canPrice?: boolean; extensionMissing?: boolean; launch
   fixture.componentRef.setInput('extensionMissing', inputs.extensionMissing ?? false);
   fixture.componentRef.setInput('launchableCount', inputs.launchableCount ?? 0);
   fixture.componentRef.setInput('launchingAll', inputs.launchingAll ?? false);
+  fixture.componentRef.setInput('productWithoutInsurer', inputs.productWithoutInsurer ?? null);
+  fixture.componentRef.setInput('awaitingCoverage', inputs.awaitingCoverage ?? false);
+  fixture.componentRef.setInput('manualInsurers', inputs.manualInsurers ?? []);
   fixture.componentRef.setInput('summary', inputs.summary ?? null);
   const launchAll = vi.fn();
   fixture.componentInstance.launchAll.subscribe(launchAll);
@@ -57,6 +61,38 @@ describe('PricingTabPresentationComponent', () => {
 
     // alors
     await expect.element(root.getByRole('button', BUTTON)).toBeDisabled();
+  });
+
+  it("doit alerter quand aucun extranet n'est coché pour le produit, en laissant la saisie à la main", async () => {
+    // étant donné
+    const { root } = render({ productWithoutInsurer: 'Habitation', manualInsurers: [{ id: 'beta', name: 'Beta' } as Insurer] });
+
+    // alors
+    await expect.element(root.getByRole('alert').getByText(/Aucun extranet n'est coché pour le produit Habitation/)).toBeVisible();
+    await expect.element(root.getByRole('button', { name: /Saisir le devis d'un autre assureur/ })).toBeVisible();
+  });
+
+  it.each([
+    ['couverture pas encore validée', { canPrice: false, awaitingCoverage: true }, true],
+    ['tarification terminée', { canPrice: false }, false],
+  ])("doit n'alerter que si le dossier reste à tarifer : %s", async (_case, inputs, alerted) => {
+    // étant donné
+    const { root } = render({ ...inputs, productWithoutInsurer: 'Habitation' });
+
+    // alors
+    await expect.element(root.getByRole('status')).toBeVisible();
+    expect(root.getByRole('alert').elements()).toHaveLength(alerted ? 1 : 0);
+  });
+
+  it.each([
+    ['couverture pas encore validée', { canPrice: false, manualInsurers: [{ id: 'beta', name: 'Beta' } as Insurer] }],
+    ['aucun autre assureur pour ce produit', { manualInsurers: [] }],
+  ])("doit ne pas proposer la saisie du devis d'un autre assureur : %s", async (_case, inputs) => {
+    // étant donné
+    const { root } = render(inputs);
+
+    // alors
+    await expect.element(root.getByRole('button', { name: /Saisir le devis d'un autre assureur/ })).not.toBeInTheDocument();
   });
 
   it("doit afficher l'avancement : tarifs obtenus sur le total, et le détail non nul", async () => {

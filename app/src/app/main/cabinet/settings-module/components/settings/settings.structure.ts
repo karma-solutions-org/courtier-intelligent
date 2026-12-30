@@ -60,9 +60,11 @@ export const SETTINGS_STRUCTURE = {
 
   catalog: {
     title: 'Assureurs et produits actifs',
-    hint: "Seuls les assureurs et produits cochés sont proposés dans votre cabinet (dossiers, tarification, comparatif). Le catalogue est tenu à jour par Courtier Intelligent.",
+    hint: "Seuls les produits cochés, et les extranets cochés pour chacun, sont proposés dans votre cabinet. Le catalogue est tenu à jour par Courtier Intelligent.",
     productsTitle: 'Produits',
-    insurersTitle: 'Assureurs',
+    insurersTitle: 'Extranets par produit',
+    insurersHint: "Cochez, pour chaque extranet, les produits à tarifer chez lui. Une case est grisée quand l'extranet ne gère pas ce produit.",
+    unsupported: "Cet extranet ne gère pas ce produit.",
     noProducts: 'Aucun produit au catalogue pour le moment.',
     noInsurers: 'Aucun assureur au catalogue pour le moment.',
     questionsCount: 'question(s)',

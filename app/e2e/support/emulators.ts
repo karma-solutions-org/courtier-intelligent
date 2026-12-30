@@ -63,13 +63,17 @@ export async function resetEmulators(): Promise<void> {
 
 /**
  * Crée un cabinet et son admin, comme le fait `createCabinet` dans le backend : le compte, ses claims `ci_`, le verrou
- * `ci_userCabinets`, le cabinet sur l'offre par défaut, avec le produit `PRODUCT_ID` activé, et le membre admin actif.
+ * `ci_userCabinets`, le cabinet sur l'offre par défaut, avec le produit `PRODUCT_ID` activé et tous ses extranets cochés, et le membre admin actif.
  */
 export async function seedCabinet(name: string, admin: TestUser): Promise<SeededCabinet> {
   const db = _db();
   const plan = (await db.doc(`ci_plans/${DEFAULT_PLAN_ID}`).get()).data() as Plan | undefined;
   const cabinet = db.collection('ci_cabinets').doc();
   const { uid } = await getAuth(_app()).createUser(admin);
+  const insurers = await db
+    .collection('ci_insurers')
+    .where('productsSupported', 'array-contains', PRODUCT_ID)
+    .get();
   await cabinet.set({
     name,
     orias: null,
@@ -78,7 +82,7 @@ export async function seedCabinet(name: string, admin: TestUser): Promise<Seeded
     overrides: null,
     limits: computeEffectiveLimits(plan, null),
     ownerUid: uid,
-    enabledInsurers: [],
+    insurersByProduct: { [PRODUCT_ID]: insurers.docs.map((insurer) => insurer.id) },
     enabledProducts: [PRODUCT_ID],
     createdAt: FieldValue.serverTimestamp(),
   });
@@ -224,6 +228,38 @@ export async function seedDiscoveredQuestions(
   };
   await product.update({ questionnaireSchema: [...questionnaireSchema, section] });
   return async () => void (await product.update({ questionnaireSchema }));
+}
+
+/**
+ * Ajoute au catalogue le produit Habitation, géré seulement par `habitationOnly` (un extranet d'essai) et, en plus de
+ * l'Auto, par `both` ; rend de quoi remettre le catalogue comme avant.
+ */
+export async function seedHabitation(habitationOnly: string, both: string): Promise<() => Promise<void>> {
+  const db = _db();
+  const product = db.doc('ci_products/habitation');
+  const only = db.doc(`ci_insurers/${habitationOnly}`);
+  const mixed = db.doc(`ci_insurers/${both}`);
+  await product.set({
+    name: 'Habitation',
+    active: true,
+    questionnaireSchema: [],
+    guaranteeCatalog: [],
+  });
+  await only.update({ productsSupported: ['habitation'] });
+  await mixed.update({ productsSupported: [PRODUCT_ID, 'habitation'] });
+  return async () => {
+    await only.update({ productsSupported: [PRODUCT_ID] });
+    await mixed.update({ productsSupported: [PRODUCT_ID] });
+    await product.delete();
+  };
+}
+
+/** Change les extranets cochés par le cabinet pour chaque produit. */
+export async function tickInsurers(
+  cabinetId: string,
+  insurersByProduct: Record<string, string[]>,
+): Promise<void> {
+  await _db().doc(`ci_cabinets/${cabinetId}`).update({ insurersByProduct });
 }
 
 /** Les réponses enregistrées d'un dossier, par chemin canonique. */

@@ -1,3 +1,6 @@
+@if (alertProduct(); as product) {
+  <app-no-extranet-alert [product]="product" [isAdmin]="isAdmin()" />
+}
 @if (!canPrice()) {
   <!-- Avant la validation : ce qu'il reste à faire. Après (décision, proposition, sans suite…) : simple lecture. -->
   @if (awaitingCoverage()) {
@@ -23,8 +26,18 @@
     />
   </section>
 }
-@if (showLaunchAll() || canAddInsurer()) {
+@if (showLaunchAll() || canAddInsurer() || showOtherInsurer()) {
   <div class="toolbar">
+    @if (showOtherInsurer()) {
+      <button mat-button type="button" [matMenuTriggerFor]="otherInsurers">
+        <mat-icon>edit</mat-icon>{{ text.otherInsurer }}
+      </button>
+      <mat-menu #otherInsurers="matMenu">
+        @for (insurer of manualInsurers(); track insurer.id) {
+          <button mat-menu-item type="button" (click)="otherInsurerEntry.emit(insurer)">{{ insurer.name }}</button>
+        }
+      </mat-menu>
+    }
     @if (canAddInsurer()) {
       <button mat-stroked-button type="button" [disabled]="addingInsurer()" (click)="addInsurer.emit()">
         <mat-icon>add</mat-icon>{{ text.addInsurer.button }}
@@ -67,6 +80,6 @@
       />
     }
   </div>
-} @else if (hasInsurers()) {
+} @else if (hasInsurers() && !alertProduct()) {
   <p class="hint">{{ text.noInsurer }}</p>
 }

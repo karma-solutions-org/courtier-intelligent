@@ -6,11 +6,13 @@ import {
   computeMissing,
   ANSWERS_EDITABLE_DOSSIER_STATUSES,
   EDITABLE_DOSSIER_STATUSES,
+  enabledInsurersFor,
   insurersForProduct,
   isAnswered,
   NeedAnalysis,
   schemaWithComplements,
   suggestNeed,
+  supportsProduct,
 } from '@shared';
 import { CabinetStatusStore } from '../../../../commons/main-module/store/cabinet-status.store';
 import { labelsByPath, manualTransitionsFrom } from '../../util/dossiers.utils';
@@ -22,10 +24,11 @@ export function withDossierDerived() {
     { state: type<DossierStoreState>() },
     withComputed((store, cabinetStatus = inject(CabinetStatusStore)) => {
       const product = computed(() => store.products().find((p) => p.id === store.dossier()?.productId) ?? null);
-      /** Assureurs du cabinet qui proposent le produit du dossier : extranets proposés à l'étape « Extranets ». */
-      const availableInsurers = computed(() =>
-        insurersForProduct(store.insurers(), store.dossier()?.productId ?? '', cabinetStatus.cabinet()?.enabledInsurers ?? []),
-      );
+      /** Assureurs cochés par le cabinet pour le produit du dossier, et qui le proposent (D-09) : extranets proposés à l'étape « Extranets ». */
+      const availableInsurers = computed(() => {
+        const productId = store.dossier()?.productId ?? '';
+        return insurersForProduct(store.insurers(), productId, enabledInsurersFor(cabinetStatus.cabinet(), productId));
+      });
       /**
        * Questionnaire en deux niveaux : le socle, plus les compléments demandés par les extranets choisis pour le
        * dossier (à défaut, ceux du cabinet qui proposent le produit) et les questions découvertes chez eux. Les autres
@@ -50,6 +53,15 @@ export function withDossierDerived() {
       return {
         product,
         availableInsurers,
+        /**
+         * Nom du produit du dossier quand le cabinet n'a coché aucun extranet pour lui (D-09), sinon `null` : rien ne
+         * peut être tarifé. `null` aussi tant que le cabinet n'est pas lu, ou si aucun extranet ne gère ce produit.
+         */
+        productWithoutInsurer: computed(() => {
+          const current = product();
+          if (!current || !cabinetStatus.cabinet() || availableInsurers().length) return null;
+          return store.insurers().some((insurer) => supportsProduct(insurer, current.id)) ? current.name : null;
+        }),
         schema,
         chosenInsurerIds,
         /** Assureurs proposés mais pas encore choisis : ceux qu'on peut ajouter pendant la tarification. */

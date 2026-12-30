@@ -9,6 +9,7 @@ import { DocumentImportContainerComponent } from '../../document-import/document
 import { DossierStepperHeaderPresentationComponent } from '../../dossier-stepper-header/dossier-stepper-header-presentation/dossier-stepper-header-presentation.component';
 import { DOSSIERS_STRUCTURE } from '../../dossiers.structure';
 import { ExtranetPickerPresentationComponent } from '../../extranet-picker/extranet-picker-presentation/extranet-picker-presentation.component';
+import { NoExtranetAlertPresentationComponent } from '../../no-extranet-alert/no-extranet-alert-presentation/no-extranet-alert-presentation.component';
 import {
   AnswerChange,
   QuestionnaireFormPresentationComponent,
@@ -28,6 +29,7 @@ import { ReadingOverlayPresentationComponent } from '../../reading-overlay/readi
     DocumentImportContainerComponent,
     DossierStepperHeaderPresentationComponent,
     ExtranetPickerPresentationComponent,
+    NoExtranetAlertPresentationComponent,
     QuestionnaireFormPresentationComponent,
     ReadingOverlayPresentationComponent,
   ],
@@ -47,6 +49,9 @@ export class DossierDraftPresentationComponent {
   /** Extranets proposés pour le dossier et ceux cochés à l'écran. */
   readonly availableInsurers = input<Insurer[]>([]);
   readonly checkedInsurers = input<string[]>([]);
+  /** Produit sans extranet coché par le cabinet : alerte, avec un lien vers les paramètres pour un admin. */
+  readonly productWithoutInsurer = input<string | null>(null);
+  readonly isAdmin = input(false);
   /** Section affichée (bornée au questionnaire) et nombre de sections. */
   readonly sectionIndex = input(0);
   readonly sectionCount = input(0);

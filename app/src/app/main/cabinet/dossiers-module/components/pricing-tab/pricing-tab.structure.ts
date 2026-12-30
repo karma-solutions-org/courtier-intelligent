@@ -7,6 +7,8 @@ export const PRICING_TAB_STRUCTURE = {
   loading: 'Chargement des tarifications…',
   noInsurer:
     'Aucun assureur ne tarifie ce produit pour votre cabinet. Un administrateur peut en activer dans Paramètres.',
+  /** Devis d'un assureur qui n'a pas de carte dans l'onglet (D-09). */
+  otherInsurer: "Saisir le devis d'un autre assureur",
   /** « Tarifer sur tous les extranets » (phase 3) : le bouton et le bandeau d'avancement. */
   launchAll: {
     button: (count: number) => `Tarifer sur tous les extranets (${count})`,

@@ -81,14 +81,13 @@ describe('applySighting : constat d’un parcours mené jusqu’au tarif', () =>
 
     // alors
     expect(only(schema).discoveredOn![0].absent).toBeUndefined();
-    expect(schemaForCabinet(schema, [])[0].questions).toHaveLength(1);
+    expect(schemaForCabinet(schema, ['assureur-a'])[0].questions).toHaveLength(1);
 
     // quand
     schema = applySighting(schema, [], ORIGIN).schema;
 
     // alors
     expect(only(schema).discoveredOn![0].absent).toBe(true);
-    expect(schemaForCabinet(schema, [])).toEqual([]);
     expect(schemaForCabinet(schema, ['assureur-a'])).toEqual([]);
   });
 
@@ -102,7 +101,7 @@ describe('applySighting : constat d’un parcours mené jusqu’au tarif', () =>
 
     // alors
     expect(only(schema).discoveredOn![0]).toEqual({ insurerId: 'assureur-a', origin: ORIGIN, fieldKey: 'select:usage' });
-    expect(schemaForCabinet(schema, [])[0].questions).toHaveLength(1);
+    expect(schemaForCabinet(schema, ['assureur-a'])[0].questions).toHaveLength(1);
   });
 
   it('doit ne pas compter le champ comme disparu quand le parcours a lieu sur un autre extranet', () => {

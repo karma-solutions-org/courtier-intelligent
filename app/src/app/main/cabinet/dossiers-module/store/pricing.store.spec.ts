@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Cabinet, Dossier, Insurer, Offer, QuoteJob } from '@shared';
-import { of, Subject, throwError } from 'rxjs';
+import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { AuthStore } from '../../../commons/authentication-module/store/auth.store';
 import { ExtensionService } from '../../../commons/extension-module/services/extension.service';
 import { CabinetStatusStore } from '../../../commons/main-module/store/cabinet-status.store';
@@ -35,6 +35,7 @@ describe('PricingStore', () => {
   };
   let extension: { openExtranets: ReturnType<typeof vi.fn> };
   let store: InstanceType<typeof PricingStore>;
+  let jobs$: BehaviorSubject<QuoteJob[]>;
 
   const fakeWindow = () =>
     ({ location: { href: '' }, close: vi.fn() }) as unknown as Window & {
@@ -48,10 +49,11 @@ describe('PricingStore', () => {
       status: 'besoin_valide',
       needAnalysis: validated,
     });
-    cabinet = signal<Partial<Cabinet> | null>({ enabledInsurers: [] });
+    cabinet = signal<Partial<Cabinet> | null>({ insurersByProduct: { auto: ['a', 'b', 'habitation-seulement'] } });
     missing = signal<string[]>([]);
+    jobs$ = new BehaviorSubject([{ id: 'a', status: 'failed' } as QuoteJob]);
     service = {
-      watchJobs: vi.fn(() => of([{ id: 'a', status: 'failed' } as QuoteJob])),
+      watchJobs: vi.fn(() => jobs$),
       watchOffers: vi.fn(() => of([])),
       launch: vi.fn(() =>
         of({
@@ -101,12 +103,43 @@ describe('PricingStore', () => {
     expect(store.cards()[0].job?.status).toBe('failed');
   });
 
-  it('doit limiter les cartes aux assureurs activés par le cabinet', () => {
+  it('doit limiter les cartes aux assureurs cochés par le cabinet pour le produit', () => {
     // quand
-    cabinet.set({ enabledInsurers: ['b'] });
+    cabinet.set({ insurersByProduct: { auto: ['b'], habitation: ['a'] } });
 
     // alors
     expect(store.cards().map((c) => c.insurer.id)).toEqual(['b']);
+  });
+
+  it("doit garder la carte d'un assureur décoché quand sa tarification est en cours", () => {
+    // étant donné
+    jobs$.next([{ id: 'a', status: 'filling' } as QuoteJob]);
+
+    // quand
+    cabinet.set({ insurersByProduct: { auto: ['b'] } });
+
+    // alors
+    expect(store.cards().map((c) => c.insurer.id)).toEqual(['a', 'b']);
+  });
+
+  it("doit ne pas pouvoir lancer un extranet choisi pour le dossier puis décoché par le cabinet", () => {
+    // étant donné
+    dossier.update((d) => ({ ...d, insurerIds: ['a', 'b'] }));
+
+    // quand
+    cabinet.set({ insurersByProduct: { auto: ['b'] } });
+
+    // alors
+    expect(store.cards().map((c) => [c.insurer.id, c.enabled])).toEqual([['a', false], ['b', true]]);
+    expect(store.launchable().map((c) => c.insurer.id)).toEqual(['b']);
+  });
+
+  it("doit proposer à la saisie manuelle les assureurs non cochés qui traitent le produit, et eux seuls", () => {
+    // quand
+    cabinet.set({ insurersByProduct: { auto: ['b'] } });
+
+    // alors
+    expect(store.manualInsurers().map((i) => i.id)).toEqual(['a']);
   });
 
   it('doit permettre la tarification quand le besoin est validé', () => {

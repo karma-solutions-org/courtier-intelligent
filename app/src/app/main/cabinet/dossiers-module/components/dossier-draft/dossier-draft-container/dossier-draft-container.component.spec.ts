@@ -4,6 +4,7 @@ import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideRouter, Router } from '@angular/router';
 import { CanonicalPath, Dossier, Insurer, QuestionnaireSection } from '@shared';
 import { page } from 'vitest/browser';
+import { AuthStore } from '../../../../../commons/authentication-module/store/auth.store';
 import { DossierStore } from '../../../store/dossier.store';
 import { DossierDraftContainerComponent } from './dossier-draft-container.component';
 
@@ -38,6 +39,7 @@ function fakeStore(sectionIndex: number, status: Dossier['status']) {
     saveStatus: signal('idle'),
     clientPiecesReading: signal(false),
     availableInsurers: signal([]),
+    productWithoutInsurer: signal<string | null>(null),
     selectedInsurers: signal<string[]>([]),
     sectionIndex: signal(sectionIndex),
     schema: signal(SCHEMA),
@@ -71,6 +73,7 @@ describe('DossierDraftContainerComponent', () => {
         provideRouter([]),
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: DossierStore, useValue: store },
+        { provide: AuthStore, useValue: { role: signal('admin') } },
       ],
     });
     const fixture = TestBed.createComponent(DossierDraftContainerComponent);
@@ -134,6 +137,7 @@ describe('DossierDraftContainerComponent', () => {
           provideRouter([]),
           { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
           { provide: DossierStore, useValue: store },
+          { provide: AuthStore, useValue: { role: signal('admin') } },
         ],
       });
       const router = TestBed.inject(Router);
@@ -252,6 +256,22 @@ describe('DossierDraftContainerComponent', () => {
 
       // alors
       expect(store.saveNow).toHaveBeenCalledWith({ sectionIndex: 1 });
+    });
+
+    it("doit alerter mais laisser continuer le dossier quand aucun extranet n'est coché pour le produit", async () => {
+      // étant donné
+      const { root } = openWith(0, (s) => {
+        s.productWithoutInsurer.set('Habitation');
+        s.dossier.set({ id: 'd1', reference: '2026-000001', status: 'brouillon', data: { 'driver.lastName': 'Martin' } } as unknown as Dossier);
+      });
+      await expect.element(root.getByRole('alert').getByText(/Aucun extranet n'est coché pour le produit Habitation/)).toBeVisible();
+
+      // quand
+      await root.getByRole('button', { name: 'Valider mon choix' }).click();
+
+      // alors
+      expect(store.chooseInsurers).toHaveBeenCalledWith([]);
+      expect(store.goToSection).toHaveBeenCalledWith(0);
     });
 
     describe("étant donné l'extranet Allianz disponible", () => {

@@ -58,7 +58,7 @@ describe('SettingsService', () => {
 
     it('doit enregistrer les assureurs et produits choisis', async () => {
       // étant donné
-      const choices = { enabledInsurers: ['alpha'], enabledProducts: ['auto'], autoSubmitInsurers: [] };
+      const choices = { insurersByProduct: { auto: ['alpha'] }, enabledProducts: ['auto'], autoSubmitInsurers: [] };
 
       // quand
       await firstValueFrom(service.saveCatalogChoices('c1', choices));

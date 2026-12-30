@@ -20,11 +20,16 @@
       <h2>{{ structure.extranetsTitle }}</h2>
       <p>{{ structure.extranetsHint }}</p>
     </section>
-    <app-extranet-picker
-      [insurers]="availableInsurers()"
-      [checked]="checkedInsurers()"
-      (toggled)="insurerToggled.emit($event)"
-    />
+    @if (productWithoutInsurer(); as product) {
+      <app-no-extranet-alert [product]="product" [isAdmin]="isAdmin()" />
+      <p>{{ structure.extranetsLater }}</p>
+    } @else {
+      <app-extranet-picker
+        [insurers]="availableInsurers()"
+        [checked]="checkedInsurers()"
+        (toggled)="insurerToggled.emit($event)"
+      />
+    }
     @if (showMissing() && !checkedInsurers().length) {
       <p class="blocked" role="alert">{{ structure.extranetsRequired }}</p>
     }

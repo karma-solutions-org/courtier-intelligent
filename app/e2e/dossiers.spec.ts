@@ -6,6 +6,7 @@ import {
   seedAssure,
   seedCabinet,
   seedDiscoveredQuestions,
+  tickInsurers,
   seedDossier,
   seedReadDocument,
   type TestUser,
@@ -234,5 +235,94 @@ test.describe("étant donné un dossier en tarification, avec un permis déjà l
         'extra.e2e_npp': false,
         'extra.e2e_loisir': 'Lecture',
       });
+  });
+});
+
+test.describe("étant donné un dossier à tarifer et un assureur que le cabinet n'a pas coché", () => {
+  test('doit afficher son tarif avec les autres quand le courtier saisit son devis à la main', async ({
+    page,
+  }) => {
+    // étant donné
+    await tickInsurers(cabinetId, { auto: ['assureur-test-local'] });
+    const dossierId = await seedDossier(cabinetId, {
+      reference: _MY_COMPLETE,
+      assureId,
+      assignedTo: uid,
+      status: 'tarification',
+      needValidated: true,
+    });
+    await signIn(page, _COURTIER);
+    await page.goto(`/espace/dossiers/${dossierId}`);
+
+    // quand
+    await page.getByRole('button', { name: "Saisir le devis d'un autre assureur" }).click();
+    await page.getByRole('menuitem', { name: /Démo type Oyat/ }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Prime annuelle (€)').fill('512');
+    await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+
+    // alors
+    const card = page.getByRole('article', { name: /Démo type Oyat/ });
+    await expect(card).toContainText('512');
+    await expect(card).toContainText('Saisie manuelle');
+    await expect(card.getByRole('button', { name: 'Tarifer' })).toHaveCount(0);
+  });
+});
+
+test.describe('étant donné un dossier dont le produit n’a aucun extranet coché', () => {
+  let dossierId: string;
+
+  test.beforeEach(async () => {
+    await tickInsurers(cabinetId, { auto: [] });
+    dossierId = await seedDossier(cabinetId, {
+      reference: _MY_COMPLETE,
+      assureId,
+      assignedTo: uid,
+      status: 'tarification',
+      needValidated: true,
+    });
+  });
+
+  test("doit alerter l'admin et le mener aux cases à cocher, puis ne plus alerter quand il en coche une", async ({
+    page,
+  }) => {
+    // étant donné
+    await signIn(page, _COURTIER);
+    await page.goto(`/espace/dossiers/${dossierId}`);
+    await expect(page.getByRole('alert')).toContainText(
+      "Aucun extranet n'est coché pour le produit Auto",
+    );
+
+    // quand
+    await page.getByRole('link', { name: 'Choisir les extranets' }).click();
+    await page
+      .getByRole('group', { name: /Assureur Test/ })
+      .getByRole('checkbox', { name: 'Auto' })
+      .check();
+    await page.getByRole('button', { name: 'Enregistrer' }).last().click();
+    await expect(page.getByText('Assureurs et produits enregistrés.')).toBeVisible();
+    await page.goto(`/espace/dossiers/${dossierId}`);
+
+    // alors
+    await expect(page.getByRole('article', { name: /Assureur Test/ })).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+
+  test("doit renvoyer un courtier vers son administrateur, sans lien vers les paramètres, et lui laisser le devis à la main", async ({
+    page,
+  }) => {
+    // étant donné
+    await addMember(cabinetId, _COLLEGUE, 'courtier');
+    await signIn(page, _COLLEGUE);
+
+    // quand
+    await page.goto(`/espace/dossiers/${dossierId}`);
+
+    // alors
+    await expect(page.getByRole('alert')).toContainText('Demandez à un administrateur');
+    await expect(page.getByRole('link', { name: 'Choisir les extranets' })).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: "Saisir le devis d'un autre assureur" }),
+    ).toBeVisible();
   });
 });

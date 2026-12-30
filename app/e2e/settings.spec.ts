@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { addMember, resetEmulators, seedCabinet, type TestUser } from './support/emulators';
+import {
+  addMember,
+  resetEmulators,
+  seedCabinet,
+  seedHabitation,
+  tickInsurers,
+  type TestUser,
+} from './support/emulators';
 import { signIn } from './support/session';
 
 /**
@@ -97,6 +104,45 @@ test.describe("étant donné l'admin du cabinet", () => {
       // alors
       await expect(page.getByText(_INVITED_EMAIL)).toHaveCount(0);
     });
+  });
+});
+
+test.describe('étant donné un catalogue Auto et Habitation', () => {
+  let restoreCatalog: () => Promise<void>;
+
+  test.beforeEach(async ({ page }) => {
+    restoreCatalog = await seedHabitation('assureur-zephir-local', 'assureur-oyat-local');
+    await tickInsurers(cabinetId, {});
+    await signIn(page, _ADMIN);
+    await page.goto('/espace/parametres');
+    await page.getByRole('tab', { name: 'Assureurs et produits' }).click();
+  });
+
+  test.afterEach(() => restoreCatalog());
+
+  test("doit ne laisser cocher que les produits gérés par chaque extranet, et garder les choix après rechargement quand l'admin enregistre", async ({
+    page,
+  }) => {
+    // étant donné
+    const box = (insurer: RegExp, product: string) =>
+      page.getByRole('group', { name: insurer }).getByRole('checkbox', { name: product });
+    await page.getByRole('checkbox', { name: 'Habitation' }).first().check();
+
+    // alors
+    await expect(box(/Assureur Test/, 'Habitation')).toBeDisabled();
+    await expect(box(/Démo type Zephir/, 'Auto')).toBeDisabled();
+
+    // quand
+    await box(/Démo type Oyat/, 'Habitation').check();
+    await box(/Assureur Test/, 'Auto').check();
+    await page.getByRole('button', { name: 'Enregistrer' }).last().click();
+    await expect(page.getByText('Assureurs et produits enregistrés.')).toBeVisible();
+    await page.reload();
+
+    // alors
+    await expect(box(/Démo type Oyat/, 'Habitation')).toBeChecked();
+    await expect(box(/Démo type Oyat/, 'Auto')).not.toBeChecked();
+    await expect(box(/Assureur Test/, 'Auto')).toBeChecked();
   });
 });
 

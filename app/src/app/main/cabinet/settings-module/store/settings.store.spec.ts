@@ -61,6 +61,19 @@ describe('SettingsStore', () => {
       expect(store.invitations().map((i) => i.id)).toEqual(['valide']);
     });
 
+    it('doit garder pour l’Auto les extranets cochés dans l’ancienne liste unique', () => {
+      // étant donné
+      service.watchProducts.mockReturnValueOnce(of([{ id: 'auto' }, { id: 'habitation' }]));
+      cabinetId.set('c2');
+      TestBed.tick();
+
+      // quand
+      cabinet$.next({ id: 'c2', name: 'Cabinet', enabledInsurers: ['alpha'] } as Cabinet);
+
+      // alors
+      expect(store.insurersByProduct()).toEqual({ auto: ['alpha'], habitation: [] });
+    });
+
     it('doit afficher l’erreur et nommer la collection en console, sans arrêter les autres, quand une lecture est refusée', () => {
       // étant donné
       const console$ = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -140,7 +153,7 @@ describe('SettingsStore', () => {
   describe('actions', () => {
     it.each([
       ['saveCabinet', 'updateCabinet', INFO, ['c1', INFO], 'Informations enregistrées.'],
-      ['saveCatalogChoices', 'saveCatalogChoices', { enabledInsurers: [], enabledProducts: [], autoSubmitInsurers: [] }, null, 'Assureurs et produits enregistrés.'],
+      ['saveCatalogChoices', 'saveCatalogChoices', { insurersByProduct: {}, enabledProducts: [], autoSubmitInsurers: [] }, null, 'Assureurs et produits enregistrés.'],
       ['invite', 'invite', { email: 'a@test.fr', role: 'courtier' }, ['a@test.fr', 'courtier'], 'Invitation envoyée.'],
       ['setRole', 'setRole', { uid: 'u2', role: 'admin' }, ['u2', 'admin'], 'Rôle modifié.'],
       ['cancelInvitation', 'cancelInvitation', 'i1', ['i1'], 'Invitation annulée.'],

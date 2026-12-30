@@ -708,14 +708,50 @@ describe('DossierStore', () => {
   describe('Assureurs, membres et réponses à vérifier', () => {
     const insurer = (id: string, productsSupported: string[]) => ({ id, name: `Assureur ${id}`, productsSupported }) as Insurer;
 
-    beforeEach(() => insurers$.next([insurer('alpha', ['auto']), insurer('beta', ['auto']), insurer('gamma', ['mrh'])]));
+    beforeEach(() => {
+      insurers$.next([insurer('alpha', ['auto']), insurer('beta', ['auto']), insurer('gamma', ['mrh'])]);
+      cabinet.set({ insurersByProduct: { auto: ['alpha', 'beta', 'gamma'] } } as unknown as Cabinet);
+    });
 
-    it('doit proposer les assureurs qui tarifent le produit', () => {
+    it('doit ne proposer aucun assureur quand le cabinet n’en a coché aucun pour le produit', () => {
+      // quand
+      cabinet.set({ insurersByProduct: { mrh: ['gamma'] } } as unknown as Cabinet);
+
+      // alors
+      expect(store.availableInsurers()).toEqual([]);
+    });
+
+    it('doit signaler le produit sans extranet coché, jusqu’à ce que le cabinet en coche un', () => {
+      // étant donné
+      expect(store.productWithoutInsurer()).toBeNull();
+
+      // quand
+      cabinet.set({ insurersByProduct: { auto: [] } } as unknown as Cabinet);
+
+      // alors
+      expect(store.productWithoutInsurer()).toBe('Auto');
+
+      // quand
+      cabinet.set({ insurersByProduct: { auto: ['alpha'] } } as unknown as Cabinet);
+
+      // alors
+      expect(store.productWithoutInsurer()).toBeNull();
+    });
+
+    it('doit ne rien signaler tant que le cabinet n’est pas lu', () => {
+      // quand
+      cabinet.set(null);
+
+      // alors
+      expect(store.productWithoutInsurer()).toBeNull();
+    });
+
+    it('doit proposer les assureurs cochés qui tarifent le produit', () => {
       // alors
       expect(store.availableInsurers().map((i) => i.id)).toEqual(['alpha', 'beta']);
     });
 
-    it('doit restreindre les assureurs proposés à ceux activés par le cabinet', () => {
+    it('doit reprendre pour l’Auto l’ancien choix du cabinet', () => {
       // quand
       cabinet.set({ enabledInsurers: ['beta'] } as Cabinet);
 

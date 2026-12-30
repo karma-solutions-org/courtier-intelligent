@@ -5,9 +5,11 @@ import { MatDialog } from '@angular/material/dialog';
 import { Dossier, Insurer, QuestionnaireSection } from '@shared';
 import { of } from 'rxjs';
 import { page } from 'vitest/browser';
+import { AuthStore } from '../../../../../commons/authentication-module/store/auth.store';
 import { ExtensionStore } from '../../../../../commons/extension-module/store/extension.store';
 import { AddInsurersInput, DossierStore } from '../../../store/dossier.store';
 import { PricingStore } from '../../../store/pricing.store';
+import { ManualOfferDialogPresentationComponent } from '../../manual-offer-dialog/manual-offer-dialog-presentation/manual-offer-dialog-presentation.component';
 import { AddInsurerDialogPresentationComponent } from '../../add-insurer-dialog/add-insurer-dialog-presentation/add-insurer-dialog-presentation.component';
 import { PricingTabContainerComponent } from './pricing-tab-container.component';
 
@@ -34,6 +36,7 @@ function fakeDossierStore(status: Dossier['status'], addable: Insurer[]) {
     frozenSchema: signal(FROZEN),
     answers: signal({ 'driver.lastName': 'Martin' }),
     insurers: signal([ALPHA, BETA]),
+    productWithoutInsurer: signal(null),
     chosenInsurerIds: signal(['alpha']),
     addableInsurers: signal(addable),
     addingInsurers: signal(false),
@@ -56,6 +59,8 @@ function fakePricingStore() {
     cards: signal([]),
     busy: signal<string[]>([]),
     launchable: signal([]),
+    manualInsurers: signal([BETA]),
+    saveManualOffer: vi.fn(),
     launchingAll: signal(false),
     summary: signal(null),
     launchAll: vi.fn(),
@@ -66,21 +71,24 @@ function fakePricingStore() {
 
 describe('PricingTabContainerComponent', () => {
   let dossierStore: ReturnType<typeof fakeDossierStore>;
+  let pricingStore: ReturnType<typeof fakePricingStore>;
   let dialog: { open: ReturnType<typeof vi.fn> };
 
-  function open(status: Dossier['status'], addable: Insurer[], result?: AddInsurersInput) {
+  function open(status: Dossier['status'], addable: Insurer[], result?: unknown) {
+    pricingStore = fakePricingStore();
     dossierStore = fakeDossierStore(status, addable);
     dialog = { open: vi.fn(() => ({ afterClosed: () => of(result) })) };
     TestBed.configureTestingModule({
       providers: [
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: DossierStore, useValue: dossierStore },
+        { provide: AuthStore, useValue: { role: signal('courtier') } },
         { provide: ExtensionStore, useValue: { status: signal('connected') } },
         { provide: MatDialog, useValue: dialog },
       ],
     });
     TestBed.overrideComponent(PricingTabContainerComponent, {
-      set: { providers: [{ provide: PricingStore, useValue: fakePricingStore() }] },
+      set: { providers: [{ provide: PricingStore, useValue: pricingStore }] },
     });
     const fixture = TestBed.createComponent(PricingTabContainerComponent);
     return page.elementLocator(fixture.nativeElement);
@@ -134,6 +142,23 @@ describe('PricingTabContainerComponent', () => {
       }),
     );
     await vi.waitFor(() => expect(dossierStore.addInsurers).toHaveBeenCalledWith(result));
+  });
+
+  it("doit enregistrer le devis saisi à la main d'un assureur sans carte quand le courtier le choisit", async () => {
+    // étant donné
+    const submission = { offer: { premiumAnnual: 500 }, file: null };
+    const root = open('tarification', [], submission);
+
+    // quand
+    await root.getByRole('button', { name: /Saisir le devis d'un autre assureur/ }).click();
+    await page.getByRole('menuitem', { name: 'Beta' }).click();
+
+    // alors
+    expect(dialog.open).toHaveBeenCalledWith(
+      ManualOfferDialogPresentationComponent,
+      expect.objectContaining({ data: { insurerName: 'Beta', guarantees: [], offer: null } }),
+    );
+    await vi.waitFor(() => expect(pricingStore.saveManualOffer).toHaveBeenCalledWith('beta', submission));
   });
 
   it('doit charger les valeurs lues à l’ouverture, et relire les documents quand la boîte de dialogue le demande', async () => {

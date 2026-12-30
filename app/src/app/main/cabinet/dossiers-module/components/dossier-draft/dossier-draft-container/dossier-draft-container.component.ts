@@ -17,6 +17,7 @@ import { Router } from '@angular/router';
 import { askedQuestionCount } from '@shared';
 import { HasUnsavedChanges } from '../../../../../../core/routing/guards/unsaved-changes.guard';
 import { CabinetRouteContainerModel } from '../../../../../../core/routing/cabinet-routes/cabinet-route-container.model';
+import { AuthStore } from '../../../../../commons/authentication-module/store/auth.store';
 import { DraftView } from '../../../models/dossier-draft.model';
 import { DossierStore } from '../../../store/dossier.store';
 import { sectionIndexOf } from '../../../util/dossiers.utils';
@@ -44,6 +45,8 @@ export class DossierDraftContainerComponent implements OnInit, OnDestroy, HasUns
   readonly id = input.required<string>();
 
   protected readonly store = inject(DossierStore);
+  private readonly _auth = inject(AuthStore);
+  protected readonly isAdmin = computed(() => this._auth.role() === 'admin');
   private readonly _router = inject(Router);
   private readonly _snackBar = inject(MatSnackBar);
   /** Dossier dont les pièces du client ont déjà été reprises pendant cette visite. */

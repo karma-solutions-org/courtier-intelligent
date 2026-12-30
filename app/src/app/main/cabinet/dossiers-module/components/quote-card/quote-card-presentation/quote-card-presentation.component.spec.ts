@@ -55,6 +55,7 @@ class QuoteCardTester {
       insurer: INSURER,
       job: null,
       offer: null,
+      enabled: true,
       ...card,
     });
     this.fixture.componentRef.setInput('canPrice', canPrice);
@@ -90,6 +91,25 @@ describe('QuoteCardPresentationComponent', () => {
 
     // alors
     expect(ready.launches).toHaveLength(1);
+  });
+
+  it("doit proposer seulement la saisie à la main quand l'extranet n'est pas coché pour ce produit", async () => {
+    // étant donné
+    const tester = new QuoteCardTester({ enabled: false });
+
+    // alors
+    await expect.element(tester.root.getByText(/Extranet non coché pour ce produit/)).toBeVisible();
+    await expect.element(tester.button("Saisir l'offre")).toBeEnabled();
+    await expect.element(tester.button('Tarifer')).not.toBeInTheDocument();
+  });
+
+  it("doit laisser finir la tarification en cours quand l'extranet vient d'être décoché", async () => {
+    // étant donné
+    const tester = new QuoteCardTester({ enabled: false, job: job({ status: 'filling' }) });
+
+    // alors
+    await expect.element(tester.button("Ouvrir l'extranet")).toBeVisible();
+    await expect.element(tester.root.getByText(/Extranet non coché/)).not.toBeInTheDocument();
   });
 
   it("doit suivre le job en temps réel : étape en cours, et ouverture de l'extranet au lieu d'un nouveau lancement", async () => {

@@ -84,6 +84,10 @@
     }
   }
 
+  @if (notEnabled()) {
+    <p class="hint">{{ text.notEnabled }}</p>
+  }
+
   <footer>
     @if (canLaunch()) {
       <button
